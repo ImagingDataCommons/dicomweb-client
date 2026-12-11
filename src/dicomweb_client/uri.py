@@ -335,14 +335,15 @@ class URI:
 
     def base_uri(self) -> 'URI':
         """Returns `URI` for the DICOM Service within this object."""
-        return URI(self.base_url)
+        return URI(self.base_url, permissive=self.permissive)
 
     def study_uri(self) -> 'URI':
         """Returns `URI` for the DICOM Study within this object."""
         if self.type == URIType.SERVICE:
             raise ValueError('Cannot get a Study URI from a Base (DICOMweb '
                              'service) URL.')
-        return URI(self.base_url, self.study_instance_uid)
+        return URI(self.base_url, self.study_instance_uid,
+                   permissive=self.permissive)
 
     def series_uri(self) -> 'URI':
         """Returns `URI` for the DICOM Series within this object."""
@@ -350,7 +351,7 @@ class URI:
             raise ValueError(
                 f'Cannot get a Series URI from a {self.type!r} URI.')
         return URI(self.base_url, self.study_instance_uid,
-                   self.series_instance_uid)
+                   self.series_instance_uid, permissive=self.permissive)
 
     def instance_uri(self) -> 'URI':
         """Returns `URI` for the DICOM Instances within this object."""
@@ -358,7 +359,8 @@ class URI:
             raise ValueError(
                 f'Cannot get an Instance URI from a {self.type!r} URI.')
         return URI(self.base_url, self.study_instance_uid,
-                   self.series_instance_uid, self.sop_instance_uid)
+                   self.series_instance_uid, self.sop_instance_uid,
+                   permissive=self.permissive)
 
     def frame_uri(self) -> 'URI':
         """Returns `URI` for the DICOM frames within this object."""
@@ -366,7 +368,8 @@ class URI:
             raise ValueError(
                 f'Cannot get a Frame URI from a {self.type!r} URI.')
         return URI(self.base_url, self.study_instance_uid,
-                   self.series_instance_uid, self.sop_instance_uid, self.frames)
+                   self.series_instance_uid, self.sop_instance_uid,
+                   self.frames, permissive=self.permissive)
 
     def update(
         self,
@@ -376,7 +379,7 @@ class URI:
         sop_instance_uid: Optional[str] = None,
         frames: Optional[Sequence[int]] = None,
         suffix: Optional[URISuffix] = None,
-        permissive: Optional[bool] = False
+        permissive: Optional[bool] = None
     ) -> 'URI':
         """Creates a new `URI` object based on the current one.
 
@@ -404,8 +407,8 @@ class URI:
             Suffix to use in the new `URI` or `None` if the `suffix` from the
             current `URI` should be used.
         permissive: bool, optional
-            Set if permissive handling of UIDs (if any) in the updated ``URI``
-            is required. See the class initializer docstring for details.
+            If omitted or ``None``, keep the current URI's permissive setting.
+            Set to ``False`` to require strict UID validation.
 
         Returns
         -------
@@ -473,9 +476,10 @@ class URI:
                 self.series_instance_uid,
                 self.sop_instance_uid,
                 self.frames,
-                suffix=None)
+                suffix=None,
+                permissive=self.permissive)
         elif self.type == URIType.STUDY:
-            return URI(self.base_url)
+            return self.base_uri()
         elif self.type == URIType.SERIES:
             return self.study_uri()
         elif self.type == URIType.INSTANCE:
