@@ -273,11 +273,12 @@ class URI:
 
     def __repr__(self) -> str:
         """Returns an "official" string representation of this object."""
+        permissive = ', permissive=True' if self.permissive else ''
         return (f'dicomweb_client.URI(base_url={self.base_url!r}, '
                 f'study_instance_uid={self.study_instance_uid!r}, '
                 f'series_instance_uid={self.series_instance_uid!r}, '
                 f'sop_instance_uid={self.sop_instance_uid!r}, '
-                f'frames={self.frames!r}, suffix={self.suffix!r})')
+                f'frames={self.frames!r}, suffix={self.suffix!r}{permissive})')
 
     def __eq__(self, other: object) -> bool:
         """Compares the object for equality with `other`."""

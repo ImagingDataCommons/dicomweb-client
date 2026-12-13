@@ -393,6 +393,17 @@ def test_repr(uri, init_args):
     assert repr(uri) == expected_repr
 
 
+@pytest.mark.parametrize('uid', ['study-1', _STUDY_UID])
+def test_repr_permissive(uid):
+    """Keep the flag even when the UID also passes strict validation."""
+    uri = URI.from_string(f'{_BASE_URL}/studies/{uid}', permissive=True)
+    assert repr(uri) == (
+        f'dicomweb_client.URI(base_url={_BASE_URL!r}, '
+        f'study_instance_uid={uid!r}, series_instance_uid=None, '
+        'sop_instance_uid=None, frames=None, suffix=None, permissive=True)'
+    )
+
+
 @pytest.mark.parametrize('params', [
     (_BASE_URL, None, None, None),
     (_BASE_URL, _STUDY_UID, None, None),
