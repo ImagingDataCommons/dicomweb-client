@@ -22,7 +22,7 @@ def _chunk_message(message: bytes, chunk_size: int) -> bytes:
     chunked_message = b''
     for i in range(0, len(message), chunk_size):
         content = message[i:i + chunk_size]
-        chunk = hex(len(content)).encode('utf-8')
+        chunk = format(len(content), 'x').encode('utf-8')
         chunk += b'\r\n'
         chunk += content
         chunk += b'\r\n'
