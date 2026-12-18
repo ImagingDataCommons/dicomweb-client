@@ -1,10 +1,12 @@
 import json
+from io import BytesIO
 import tempfile
 
 import pytest
 import pydicom
 
 from dicomweb_client.cli import main
+from dicomweb_client.api import DICOMwebClient
 
 
 def test_parse_search_studies(parser):
@@ -653,3 +655,79 @@ def test_search_for_studies_prettify(parser, httpserver, cache_dir, capsys):
     assert exit.value.code == 0
     stdout, stderr = capsys.readouterr()
     assert stdout == prettified_content
+
+
+def _serve_instance_without_preamble(httpserver, cache_dir):
+    cache_filename = str(cache_dir.joinpath('file.dcm'))
+    with open(cache_filename, 'rb') as f:
+        data = f.read()
+    media_type = 'application/dicom'
+    boundary = 'boundary'
+    headers = {
+        'content-type': (
+            'multipart/related; '
+            f'type="{media_type}"; '
+            f'boundary="{boundary}"'
+        ),
+    }
+    # Some servers send the data set without the preamble and "DICM" prefix
+    message = DICOMwebClient._encode_multipart_message(
+        content=[data[132:]],
+        content_type=headers['content-type']
+    )
+    httpserver.serve_content(content=message, code=200, headers=headers)
+    return data
+
+
+def test_parse_force_read_default(parser):
+    args = parser.parse_args([
+        '--url', 'http://localhost:8002',
+        'retrieve', 'instances',
+        '--study', '1.2.3', '--series', '1.2.4', '--instance', '1.2.5', 'full',
+    ])
+    assert getattr(args, 'force_read') is False
+
+
+def test_parse_force_read(parser):
+    args = parser.parse_args([
+        '--url', 'http://localhost:8002', '--force-read',
+        'retrieve', 'instances',
+        '--study', '1.2.3', '--series', '1.2.4', '--instance', '1.2.5', 'full',
+    ])
+    assert getattr(args, 'force_read') is True
+
+
+def test_retrieve_instance_force_read(parser, httpserver, cache_dir,
+                                      tmp_path):
+    data = _serve_instance_without_preamble(httpserver, cache_dir)
+    expected = pydicom.dcmread(BytesIO(data))
+    args = parser.parse_args([
+        '--url', httpserver.url, '--force-read',
+        'retrieve', 'instances',
+        '--study', '1.2.3', '--series', '1.2.4', '--instance', '1.2.5',
+        'full', '--save', '--output-dir', str(tmp_path),
+    ])
+    with pytest.raises(SystemExit) as exit:
+        main(args)
+    assert exit.value.code == 0
+    # pydicom writes the data set back without a preamble, so read it forced
+    saved = pydicom.dcmread(
+        str(tmp_path.joinpath('1.2.5.dcm')), force=True
+    )
+    assert saved.SOPInstanceUID == expected.SOPInstanceUID
+    assert saved.StudyInstanceUID == expected.StudyInstanceUID
+
+
+def test_retrieve_instance_without_force_read(parser, httpserver, cache_dir,
+                                              tmp_path):
+    _serve_instance_without_preamble(httpserver, cache_dir)
+    args = parser.parse_args([
+        '--url', httpserver.url,
+        'retrieve', 'instances',
+        '--study', '1.2.3', '--series', '1.2.4', '--instance', '1.2.5',
+        'full', '--save', '--output-dir', str(tmp_path),
+    ])
+    with pytest.raises(SystemExit) as exit:
+        main(args)
+    assert exit.value.code == 1
+    assert not tmp_path.joinpath('1.2.5.dcm').exists()

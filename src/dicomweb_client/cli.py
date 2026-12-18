@@ -73,6 +73,14 @@ def _get_parser():
         default=10**6,
         help='maximum size of a network transfer chunk in bytes'
     )
+    parser.add_argument(
+        '--force-read', dest='force_read', action='store_true',
+        help=(
+            'read retrieved instances even if they are not valid DICOM '
+            'files, e.g., because the 128 byte preamble and the "DICM" '
+            'prefix are missing'
+        )
+    )
 
     abstract_optional_study_parser = argparse.ArgumentParser(add_help=False)
     abstract_optional_study_parser.add_argument(
@@ -657,7 +665,8 @@ def main(args):
         client = DICOMwebClient(
             args.url,
             session=session,
-            chunk_size=args.chunk_size
+            chunk_size=args.chunk_size,
+            force_read=args.force_read
         )
         args.func(client, args)
         sys.exit(0)
