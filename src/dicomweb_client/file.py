@@ -156,6 +156,25 @@ def _read_frame(
         return fp.read(stop_at)
 
 
+def _prepare_array_for_codec(array: np.ndarray, codec_name: str) -> np.ndarray:
+    """Make a pixel array writable by Pillow in the given image format.
+
+    Recent versions of Pillow can no longer write 32-bit integer ("I" mode)
+    images, which Pillow creates for signed 16-bit and wider integer arrays,
+    as PNG. PNG supports at most 16 bits per channel, so such arrays are
+    clipped and converted to unsigned 16-bit integers.
+
+    """
+    if (
+        codec_name == 'png' and
+        array.dtype.kind in ('i', 'u') and
+        array.dtype.itemsize > 1 and
+        array.dtype != np.uint16
+    ):
+        return np.clip(array, 0, np.iinfo(np.uint16).max).astype(np.uint16)
+    return array
+
+
 def _decode_frame(
     frame: bytes,
     frame_index: int,
@@ -3345,6 +3364,7 @@ class DICOMfileClient:
                     None
                 )
             )
+            array = _prepare_array_for_codec(array, codec_name)
             image = Image.fromarray(array)
             with io.BytesIO() as fp:
                 image.save(fp, codec_name, **codec_kwargs)  # type: ignore
@@ -3911,6 +3931,7 @@ class DICOMfileClient:
                     None
                 )
             )
+            array = _prepare_array_for_codec(array, codec_name)
             image = Image.fromarray(array)
             with io.BytesIO() as fp:
                 image.save(fp, codec_name, **codec_kwargs)  # type: ignore
