@@ -430,7 +430,10 @@ def _get_output_path(directory: str, filename: str) -> str:
 
     """
     filepath = os.path.join(directory, filename)
-    if os.path.dirname(os.path.realpath(filepath)) != os.path.realpath(directory):
+    if (
+        os.path.dirname(os.path.realpath(filepath)) !=
+        os.path.realpath(directory)
+    ):
         raise ValueError('Filename must stay within the output directory.')
     return filepath
 
