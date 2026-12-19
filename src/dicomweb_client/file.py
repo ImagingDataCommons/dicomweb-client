@@ -65,6 +65,25 @@ _START_MARKERS = {_JPEG_SOI_MARKER, _JPEG2000_SOC_MARKER}
 _END_MARKERS = {_JPEG_EOI_MARKER, _JPEG2000_EOC_MARKER}
 
 
+def _escape_like_pattern(value: str) -> str:
+    """Escape characters with a special meaning in a SQL ``LIKE`` pattern.
+
+    Parameters
+    ----------
+    value: str
+        Value that should be matched literally
+
+    Returns
+    -------
+    str
+        Value for use in a ``LIKE`` pattern with ``\\`` as escape character
+
+    """
+    for character in ('\\', '%', '_'):
+        value = value.replace(character, f'\\{character}')
+    return value
+
+
 def _are_frames_encapsulated(transfer_syntax_uid: str) -> bool:
     """Determine whether frames are compressed.
 
@@ -1230,15 +1249,17 @@ class _DatabaseManager:
                     continue
 
                 if vr in wildcard_search_vrs:
-                    if '*' in value:
-                        filter_expressions.append(f'{keyword} LIKE :{keyword}')
-                        filter_params[keyword] = value.replace('*', '%')
-                    elif '?' in value:
-                        filter_expressions.append(f'{keyword} LIKE :{keyword}')
-                        filter_params[keyword] = value.replace('?', '_')
+                    like_expression = f"{keyword} LIKE :{keyword} ESCAPE '\\'"
+                    if '*' in value or '?' in value:
+                        filter_expressions.append(like_expression)
+                        filter_params[keyword] = _escape_like_pattern(
+                            value
+                        ).replace('*', '%').replace('?', '_')
                     elif vr == 'PN' and fuzzymatching:
-                        filter_expressions.append(f'{keyword} LIKE :{keyword}')
-                        filter_params[keyword] = f'%{value}%'
+                        filter_expressions.append(like_expression)
+                        filter_params[keyword] = (
+                            f'%{_escape_like_pattern(value)}%'
+                        )
                     else:
                         filter_expressions.append(f'{keyword} = :{keyword}')
                         filter_params[keyword] = str(value)

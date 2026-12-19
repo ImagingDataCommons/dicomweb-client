@@ -39,6 +39,40 @@ INSTANCE_ATTRIBUTES = {
 }
 
 
+def _create_instance(**attributes):
+    dataset = Dataset()
+    dataset.PatientID = None
+    dataset.PatientSex = None
+    dataset.PatientBirthDate = None
+    dataset.StudyInstanceUID = generate_uid()
+    dataset.StudyID = None
+    dataset.StudyDate = None
+    dataset.StudyTime = None
+    dataset.ReferringPhysicianName = ''
+    dataset.SeriesInstanceUID = generate_uid()
+    dataset.SeriesNumber = 1
+    dataset.Modality = 'SM'
+    dataset.AccessionNumber = None
+    dataset.SOPInstanceUID = generate_uid()
+    dataset.SOPClassUID = VLWholeSlideMicroscopyImageStorage
+    dataset.InstanceNumber = 1
+    dataset.Rows = 10
+    dataset.Columns = 10
+    dataset.SamplesPerPixel = 3
+    dataset.BitsAllocated = 8
+    dataset.BitsStored = 8
+    dataset.HighBit = 7
+    dataset.PixelData = np.zeros(
+        (dataset.Rows, dataset.Columns, dataset.SamplesPerPixel),
+        dtype=np.dtype(f'uint{dataset.BitsAllocated}')
+    ).tobytes()
+    dataset.file_meta = FileMetaDataset()
+    dataset.file_meta.TransferSyntaxUID = ExplicitVRLittleEndian
+    for keyword, value in attributes.items():
+        setattr(dataset, keyword, value)
+    return dataset
+
+
 def test_search_for_studies(file_client):
     studies = file_client.search_for_studies()
     assert isinstance(studies, list)
@@ -70,6 +104,42 @@ def test_search_for_studies_with_filters(file_client):
     )
     assert isinstance(studies, list)
     assert len(studies) == 0
+
+
+@pytest.mark.parametrize(
+    ('patient_id', 'expected'),
+    [
+        ('LUNG_1*', {'LUNG_100', 'LUNG_1A5'}),
+        ('LUNG_1??', {'LUNG_100', 'LUNG_1A5'}),
+        ('*_1?5', {'LUNG_1A5'}),
+        ('LUNG?1*', {'LUNG_100', 'LUNG_1A5', 'LUNGS100'}),
+        ('50%*', {'50%_A'}),
+    ]
+)
+def test_search_for_studies_with_wildcards(file_client, patient_id, expected):
+    patient_ids = ('LUNG_100', 'LUNG_1A5', 'LUNGS100', '50%_A', '500A')
+    response = file_client.store_instances(
+        [_create_instance(PatientID=value) for value in patient_ids]
+    )
+    assert len(response.ReferencedSOPSequence) == len(patient_ids)
+
+    studies = file_client.search_for_studies(
+        search_filters={'PatientID': patient_id}
+    )
+    assert {Dataset.from_json(s).PatientID for s in studies} == expected
+
+
+def test_search_for_studies_with_fuzzymatching_is_literal(file_client):
+    file_client.store_instances([
+        _create_instance(PatientName='Phantom_A'),
+        _create_instance(PatientName='PhantomXA'),
+    ])
+    studies = file_client.search_for_studies(
+        search_filters={'PatientName': 'Phantom_'},
+        fuzzymatching=True
+    )
+    names = [str(Dataset.from_json(s).PatientName) for s in studies]
+    assert names == ['Phantom_A']
 
 
 def test_search_for_studies_with_limit_and_offset(file_client):
@@ -325,35 +395,7 @@ def test_retrieve_instance_frames_rendered(file_client):
 
 
 def test_store_instances(file_client):
-    dataset = Dataset()
-    dataset.PatientID = None
-    dataset.PatientSex = None
-    dataset.PatientBirthDate = None
-    dataset.StudyInstanceUID = generate_uid()
-    dataset.StudyID = None
-    dataset.StudyDate = None
-    dataset.StudyTime = None
-    dataset.ReferringPhysicianName = ''
-    dataset.SeriesInstanceUID = generate_uid()
-    dataset.SeriesNumber = 1
-    dataset.Modality = 'SM'
-    dataset.AccessionNumber = None
-    dataset.SOPInstanceUID = generate_uid()
-    dataset.SOPClassUID = VLWholeSlideMicroscopyImageStorage
-    dataset.InstanceNumber = 1
-    dataset.Rows = 10
-    dataset.Columns = 10
-    dataset.SamplesPerPixel = 3
-    dataset.BitsAllocated = 8
-    dataset.BitsStored = 8
-    dataset.HighBit = 7
-    dataset.PixelData = np.zeros(
-        (dataset.Rows, dataset.Columns, dataset.SamplesPerPixel),
-        dtype=np.dtype(f'uint{dataset.BitsAllocated}')
-    ).tobytes()
-    dataset.file_meta = FileMetaDataset()
-    dataset.file_meta.TransferSyntaxUID = ExplicitVRLittleEndian
-
+    dataset = _create_instance()
     response = file_client.store_instances([dataset])
     assert hasattr(response, 'ReferencedSOPSequence')
     assert not hasattr(response, 'FailedSOPSequence')
