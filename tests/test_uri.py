@@ -70,6 +70,27 @@ def test_uid_permissive_invalid(uid):
         URI(_BASE_URL, uid, permissive=True)
 
 
+def test_permissive_uri_navigation():
+    study = URI(_BASE_URL, 'study-1', permissive=True)
+    series = study.update(series_instance_uid='series-2')
+    instance = series.update(sop_instance_uid='instance-3')
+    frame = instance.update(frames=(1,))
+    rendered = frame.update(suffix=URISuffix.RENDERED)
+
+    assert rendered.frame_uri() == frame
+    assert rendered.instance_uri() == instance
+    assert rendered.series_uri() == series
+    assert rendered.study_uri() == study
+    assert rendered.base_uri().permissive
+    for child, parent in [(rendered, frame), (frame, instance),
+                          (instance, series), (series, study),
+                          (study, study.base_uri())]:
+        assert child.parent == parent
+        assert child.parent.permissive
+    with pytest.raises(ValueError):
+        study.update(permissive=False)
+
+
 def test_uid_length_permissive():
     """Tests that UIDs longer than 64 chars are allowed in permissive mode."""
     # Create a UID with 65 characters
@@ -370,6 +391,17 @@ def test_repr(uri, init_args):
         'series_instance_uid={}, sop_instance_uid={}, frames={}, '
         'suffix={})').format(*(repr(arg) for arg in init_args))
     assert repr(uri) == expected_repr
+
+
+@pytest.mark.parametrize('uid', ['study-1', _STUDY_UID])
+def test_repr_permissive(uid):
+    """Keep the flag even when the UID also passes strict validation."""
+    uri = URI.from_string(f'{_BASE_URL}/studies/{uid}', permissive=True)
+    assert repr(uri) == (
+        f'dicomweb_client.URI(base_url={_BASE_URL!r}, '
+        f'study_instance_uid={uid!r}, series_instance_uid=None, '
+        'sop_instance_uid=None, frames=None, suffix=None, permissive=True)'
+    )
 
 
 @pytest.mark.parametrize('params', [

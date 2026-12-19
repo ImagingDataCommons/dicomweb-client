@@ -1,10 +1,13 @@
 import json
+import os
 from io import BytesIO
 import tempfile
+from unittest import mock
 
 import pytest
 import pydicom
 
+from dicomweb_client import cli
 from dicomweb_client.cli import main
 from dicomweb_client.api import DICOMwebClient
 
@@ -731,3 +734,36 @@ def test_retrieve_instance_without_force_read(parser, httpserver, cache_dir,
         main(args)
     assert exit.value.code == 1
     assert not tmp_path.joinpath('1.2.5.dcm').exists()
+
+
+@pytest.mark.parametrize('save_kind, extension', [
+    ('instance', '.dcm'), ('metadata', '.json')
+])
+@pytest.mark.parametrize('uid_kind', ['normal', 'parent', 'absolute'])
+def test_save_output_path(tmp_path, save_kind, extension, uid_kind):
+    # Tests that ensure a malicious server can't cause files to be written to
+    # an unexpected output directory by injecting well-constructed UIDs
+    if uid_kind == 'normal':
+        uid = '1.2.3'
+    elif uid_kind == 'parent':
+        uid = '../escaped'
+    else:
+        uid = str(tmp_path.parent / 'escaped')
+    saver = (cli._save_instance if save_kind == 'instance'
+             else cli._save_metadata)
+    with mock.patch.object(cli.pydicom, 'dcmwrite') as dcmwrite:
+        with mock.patch('builtins.open', mock.mock_open()) as open_file:
+            if uid_kind == 'normal':
+                saver({}, str(tmp_path), uid)
+                expected = os.path.join(str(tmp_path), uid + extension)
+                if save_kind == 'instance':
+                    dcmwrite.assert_called_once_with(expected, {})
+                    open_file.assert_not_called()
+                else:
+                    open_file.assert_called_once_with(expected, 'w')
+                    dcmwrite.assert_not_called()
+            else:
+                with pytest.raises(ValueError, match='output directory'):
+                    saver({}, str(tmp_path), uid)
+                dcmwrite.assert_not_called()
+                open_file.assert_not_called()
