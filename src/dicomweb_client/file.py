@@ -1209,7 +1209,7 @@ class _DatabaseManager:
             logger.warning('argument "fields" is ignored')
 
         query_expressions = []
-        query_params = {}
+        query_params: Dict[str, Union[int, str]] = {}
         if search_filters is not None:
             wildcard_search_vrs = (
                 'AE', 'CS', 'LO', 'LT', 'PN', 'SH', 'ST', 'UC', 'UR', 'UT',
@@ -1218,7 +1218,7 @@ class _DatabaseManager:
             first_filter_expression = True
             for i, (key, value) in enumerate(search_filters.items()):
                 filter_expressions = []
-                filter_params = {}
+                filter_params: Dict[str, str] = {}
 
                 if value is None or len(str(value)) == 0:
                     logger.warning(f'skip search filter "{key}" - empty value')
