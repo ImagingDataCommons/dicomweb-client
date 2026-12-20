@@ -1,6 +1,6 @@
 import logging
 import os
-from typing import Optional, Any
+from typing import Any
 import warnings
 
 import requests
@@ -73,8 +73,8 @@ def create_session_from_user_pass(
 
 def add_certs_to_session(
         session: requests.Session,
-        ca_bundle: Optional[str] = None,
-        cert: Optional[str] = None
+        ca_bundle: str | None = None,
+        cert: str | None = None
     ) -> requests.Session:
     """Adds CA bundle and certificate to an existing session.
 
@@ -113,7 +113,7 @@ def add_certs_to_session(
 
 
 def create_session_from_gcp_credentials(
-        google_credentials: Optional[Any] = None
+        google_credentials: Any | None = None
     ) -> requests.Session:
     """Creates an authorized session for Google Cloud Platform.
 
