@@ -96,5 +96,7 @@ ignore_missing_imports = true
 source = "uv-dynamic-versioning"
 
 [build-system]
-requires = ["hatchling", "uv-dynamic-versioning"]
+# Pin hatchling to <1.33 until pypa/gh-action-pypi-publish
+# supports version 2.5 metadata
+requires = ["hatchling<1.33", "uv-dynamic-versioning"]
 build-backend = "hatchling.build"
