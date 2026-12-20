@@ -9,19 +9,8 @@ import sqlite3
 import time
 from enum import Enum
 from pathlib import Path
-from typing import (
-    Any,
-    Callable,
-    Dict,
-    Iterator,
-    Iterable,
-    List,
-    Mapping,
-    Optional,
-    Sequence,
-    Tuple,
-    Union,
-)
+from typing import Any
+from collections.abc import Callable, Iterator, Iterable, Mapping, Sequence
 from urllib.parse import urlparse
 
 import numpy as np
@@ -205,7 +194,7 @@ def _decode_frame(
     bits_stored: int,
     photometric_interpretation: str,
     pixel_representation: int,
-    planar_configuration: Optional[int] = None
+    planar_configuration: int | None = None
 ) -> np.ndarray:
     """Decode the pixel data of an individual frame item.
 
@@ -270,7 +259,7 @@ def _get_frame_offsets(
     number_of_pixels_per_frame: int,
     transfer_syntax_uid: str,
     bits_allocated: int
-) -> Tuple[int, np.ndarray]:
+) -> tuple[int, np.ndarray]:
     pixel_data_offset = fp.tell()
     if _are_frames_encapsulated(transfer_syntax_uid):
         try:
@@ -508,7 +497,7 @@ class _QueryResourceType(Enum):
 
 
 def _build_acceptable_media_type_lut(
-    media_types: Tuple[Union[str, Tuple[str, ...]], ...],
+    media_types: tuple[str | tuple[str, ...], ...],
     supported_media_type_lut: Mapping[str, Iterable[str]]
 ) -> Mapping[str, Iterable[str]]:
     # If no acceptable transfer syntax has been specified, then we just return
@@ -604,8 +593,8 @@ class _DatabaseManager:
                 update_db = True
             self._db_file_identifier = str(filepath)
 
-        self._db_connection_handle: Union[sqlite3.Connection, None] = None
-        self._db_cursor_handle: Union[sqlite3.Cursor, None] = None
+        self._db_connection_handle: sqlite3.Connection | None = None
+        self._db_cursor_handle: sqlite3.Cursor | None = None
         if recreate_db:
             self._drop_db()
             update_db = True
@@ -790,14 +779,14 @@ class _DatabaseManager:
 
     def _get_file_pointer(
         self,
-        buf: Union[io.BufferedReader, io.BytesIO],
+        buf: io.BufferedReader | io.BytesIO,
         transfer_syntax_uid: str
     ) -> DicomFileLike:
         """Get a pointer to a given image file.
 
         Parameters
         ----------
-        buf: Union[io.BufferedReader, io.BytesIO]
+        buf: io.BufferedReader | io.BytesIO
             Buffer of a DICOM file containing a data set of an image
         transfer_syntax_uid: str
             Unique identifier of the transfer syntax
@@ -832,7 +821,7 @@ class _DatabaseManager:
             Metadata
 
         """
-        tags: List[int] = [
+        tags: list[int] = [
             tag_for_keyword(attr)  # type: ignore
             for attr in (
                 self._attributes[_QueryResourceType.STUDIES] +
@@ -963,7 +952,7 @@ class _DatabaseManager:
         self,
         dataset: Dataset,
         keyword: str
-    ) -> Union[str, int, None]:
+    ) -> str | int | None:
         try:
             value = getattr(dataset, keyword)
         except (AttributeError, KeyError):
@@ -983,16 +972,16 @@ class _DatabaseManager:
     def _extract_study_metadata(
         self,
         dataset: Dataset
-    ) -> Tuple[
+    ) -> tuple[
         str,
-        Optional[str],
-        Optional[str],
-        Optional[str],
-        Optional[str],
-        Optional[str],
-        Optional[str],
-        Optional[str],
-        Optional[str],
+        str | None,
+        str | None,
+        str | None,
+        str | None,
+        str | None,
+        str | None,
+        str | None,
+        str | None,
     ]:
         metadata = [
             self._get_data_element_value(dataset, attr)
@@ -1003,12 +992,12 @@ class _DatabaseManager:
     def _extract_series_metadata(
         self,
         dataset: Dataset
-    ) -> Tuple[
+    ) -> tuple[
         str,
         str,
         str,
-        Optional[str],
-        Optional[int],
+        str | None,
+        int | None,
     ]:
         metadata = [
             self._get_data_element_value(dataset, attr)
@@ -1019,21 +1008,21 @@ class _DatabaseManager:
     def _extract_instance_metadata(
         self,
         dataset: Dataset,
-    ) -> Tuple[
+    ) -> tuple[
             str,
             str,
             str,
             str,
-            Optional[int],
-            Optional[int],
-            Optional[int],
-            Optional[int],
-            Optional[int],
-            Optional[int],
-            Optional[int],
-            Optional[str],
-            Optional[int],
-            Optional[int],
+            int | None,
+            int | None,
+            int | None,
+            int | None,
+            int | None,
+            int | None,
+            int | None,
+            str | None,
+            int | None,
+            int | None,
     ]:
         metadata = [
             self._get_data_element_value(dataset, attr)
@@ -1044,43 +1033,43 @@ class _DatabaseManager:
     def _insert_into_db(
         self,
         studies: Iterable[
-            Tuple[
+            tuple[
                 str,
-                Optional[str],
-                Optional[str],
-                Optional[str],
-                Optional[str],
-                Optional[str],
-                Optional[str],
-                Optional[str],
-                Optional[str],
+                str | None,
+                str | None,
+                str | None,
+                str | None,
+                str | None,
+                str | None,
+                str | None,
+                str | None,
             ]
         ],
         series: Iterable[
-            Tuple[
+            tuple[
                 str,
                 str,
                 str,
-                Optional[str],
-                Optional[int],
+                str | None,
+                int | None,
             ]
         ],
         instances: Iterable[
-            Tuple[
+            tuple[
                 str,
                 str,
                 str,
                 str,
-                Optional[int],
-                Optional[int],
-                Optional[int],
-                Optional[int],
-                Optional[int],
-                Optional[int],
-                Optional[int],
-                Optional[str],
-                Optional[int],
-                Optional[int],
+                int | None,
+                int | None,
+                int | None,
+                int | None,
+                int | None,
+                int | None,
+                int | None,
+                str | None,
+                int | None,
+                int | None,
                 str,
                 str,
                 int,
@@ -1141,7 +1130,7 @@ class _DatabaseManager:
 
     def delete_instances(
         self,
-        uids: Sequence[Tuple[str, str, str]]
+        uids: Sequence[tuple[str, str, str]]
     ) -> None:
         with self._connection as connection:
             cursor = connection.cursor()
@@ -1179,7 +1168,7 @@ class _DatabaseManager:
 
             cursor.close()
 
-    def _get_attributes(self, resource_type: _QueryResourceType) -> List[str]:
+    def _get_attributes(self, resource_type: _QueryResourceType) -> list[str]:
         table = resource_type.value
         self._cursor.execute(f'SELECT * FROM {table} LIMIT 1')
         attributes = [
@@ -1188,7 +1177,7 @@ class _DatabaseManager:
         ]
         return attributes
 
-    def _get_indexed_file_paths(self) -> List[Path]:
+    def _get_indexed_file_paths(self) -> list[Path]:
         self._cursor.execute('SELECT _file_path FROM instances')
         results = self._cursor.fetchall()
         return [self.base_dir.joinpath(r['_file_path']) for r in results]
@@ -1196,12 +1185,12 @@ class _DatabaseManager:
     def _build_query(
         self,
         searchable_keywords: Sequence[str],
-        fuzzymatching: Optional[bool] = None,
-        limit: Optional[int] = None,
-        offset: Optional[int] = None,
-        fields: Optional[Sequence[str]] = None,
-        search_filters: Optional[Dict[str, Any]] = None
-    ) -> Tuple[str, Dict[str, Union[int, str]]]:
+        fuzzymatching: bool | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+        fields: Sequence[str] | None = None,
+        search_filters: dict[str, Any] | None = None
+    ) -> tuple[str, dict[str, int | str]]:
         if fuzzymatching is None:
             fuzzymatching = False
 
@@ -1209,7 +1198,7 @@ class _DatabaseManager:
             logger.warning('argument "fields" is ignored')
 
         query_expressions = []
-        query_params: Dict[str, Union[int, str]] = {}
+        query_params: dict[str, int | str] = {}
         if search_filters is not None:
             wildcard_search_vrs = (
                 'AE', 'CS', 'LO', 'LT', 'PN', 'SH', 'ST', 'UC', 'UR', 'UT',
@@ -1218,7 +1207,7 @@ class _DatabaseManager:
             first_filter_expression = True
             for i, (key, value) in enumerate(search_filters.items()):
                 filter_expressions = []
-                filter_params: Dict[str, str] = {}
+                filter_params: dict[str, str] = {}
 
                 if value is None or len(str(value)) == 0:
                     logger.warning(f'skip search filter "{key}" - empty value')
@@ -1327,7 +1316,7 @@ class _DatabaseManager:
         query_string = ' '.join(query_expressions)
         return (query_string, query_params)
 
-    def _get_modalities_in_study(self, study_instance_uid: str) -> List[str]:
+    def _get_modalities_in_study(self, study_instance_uid: str) -> list[str]:
         self._cursor.execute(
             'SELECT DISTINCT Modality FROM series '
             'WHERE StudyInstanceUID = :study_instance_uid',
@@ -1336,15 +1325,15 @@ class _DatabaseManager:
         results = self._cursor.fetchall()
         return [r['Modality'] for r in results]
 
-    def get_study_identifiers(self) -> List[str]:
+    def get_study_identifiers(self) -> list[str]:
         self._cursor.execute('SELECT StudyInstanceUID FROM studies')
         results = self._cursor.fetchall()
         return [r['StudyInstanceUID'] for r in results]
 
     def get_series_identifiers(
         self,
-        study_instance_uid: Optional[str] = None
-    ) -> List[Tuple[str, str]]:
+        study_instance_uid: str | None = None
+    ) -> list[tuple[str, str]]:
         query_expressions = [
             'SELECT StudyInstanceUID, SeriesInstanceUID FROM series'
         ]
@@ -1370,9 +1359,9 @@ class _DatabaseManager:
 
     def get_instance_identifiers(
         self,
-        study_instance_uid: Optional[str] = None,
-        series_instance_uid: Optional[str] = None
-    ) -> List[Tuple[str, str, str]]:
+        study_instance_uid: str | None = None,
+        series_instance_uid: str | None = None
+    ) -> list[tuple[str, str, str]]:
         query_expressions = [
             'SELECT StudyInstanceUID, SeriesInstanceUID, SOPInstanceUID',
             'FROM instances'
@@ -1465,26 +1454,26 @@ class _DatabaseManager:
 
     def query_studies(
         self,
-        fuzzymatching: Optional[bool] = None,
-        limit: Optional[int] = None,
-        offset: Optional[int] = None,
-        fields: Optional[Sequence[str]] = None,
-        search_filters: Optional[Dict[str, Any]] = None,
+        fuzzymatching: bool | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+        fields: Sequence[str] | None = None,
+        search_filters: dict[str, Any] | None = None,
         get_remaining: bool = False
-    ) -> List[Dict[str, dict]]:
+    ) -> list[dict[str, dict]]:
         """Search for studies.
 
         Parameters
         ----------
-        fuzzymatching: Union[bool, None], optional
+        fuzzymatching: bool | None, optional
             Whether fuzzy semantic matching should be performed
-        limit: Union[int, None], optional
+        limit: int | None, optional
             Maximum number of results that should be returned
-        offset: Union[int, None], optional
+        offset: int | None, optional
             Number of results that should be skipped
-        fields: Union[Sequence[str], None], optional
+        fields: Sequence[str] | None, optional
             Names of fields (attributes) that should be included in results
-        search_filters: Union[dict, None], optional
+        search_filters: dict | None, optional
             Search filter criteria as key-value pairs, where *key* is a keyword
             or a tag of the attribute and *value* is the expected value that
             should match
@@ -1493,7 +1482,7 @@ class _DatabaseManager:
 
         Returns
         -------
-        List[Dict[str, dict]]
+        list[dict[str, dict]]
             Studies
             (see `Study Result Attributes <http://dicom.nema.org/medical/dicom/current/output/chtml/part18/sect_6.7.html#table_6.7.1-2>`_)
 
@@ -1543,29 +1532,29 @@ class _DatabaseManager:
 
     def query_series(
         self,
-        study_instance_uid: Optional[str] = None,
-        fuzzymatching: Optional[bool] = None,
-        limit: Optional[int] = None,
-        offset: Optional[int] = None,
-        fields: Optional[Sequence[str]] = None,
-        search_filters: Optional[Dict[str, Any]] = None,
+        study_instance_uid: str | None = None,
+        fuzzymatching: bool | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+        fields: Sequence[str] | None = None,
+        search_filters: dict[str, Any] | None = None,
         get_remaining: bool = False
-    ) -> List[Dict[str, dict]]:
+    ) -> list[dict[str, dict]]:
         """Search for series.
 
         Parameters
         ----------
-        study_instance_uid: Union[str, None], optional
+        study_instance_uid: str | None, optional
             Study Instance UID
-        fuzzymatching: Union[bool, None], optional
+        fuzzymatching: bool | None, optional
             Whether fuzzy semantic matching should be performed
-        limit: Union[int, None], optional
+        limit: int | None, optional
             Maximum number of results that should be returned
-        offset: Union[int, None], optional
+        offset: int | None, optional
             Number of results that should be skipped
-        fields: Union[Sequence[str], None], optional
+        fields: Sequence[str] | None, optional
             Names of fields (attributes) that should be included in results
-        search_filters: Union[dict, None], optional
+        search_filters: dict | None, optional
             Search filter criteria as key-value pairs, where *key* is a keyword
             or a tag of the attribute and *value* is the expected value that
             should match
@@ -1574,7 +1563,7 @@ class _DatabaseManager:
 
         Returns
         -------
-        List[Dict[str, dict]]
+        list[dict[str, dict]]
             Series
             (see `Series Result Attributes <http://dicom.nema.org/medical/dicom/current/output/chtml/part18/sect_6.7.html#table_6.7.1-2a>`_)
 
@@ -1693,7 +1682,7 @@ class _DatabaseManager:
         study_instance_uid: str,
         series_instance_uid: str,
         sop_instance_uid: str
-    ) -> Tuple[Dataset, UID, int, np.ndarray]:
+    ) -> tuple[Dataset, UID, int, np.ndarray]:
         self._cursor.execute(
             '''
             SELECT * FROM instances
@@ -1727,32 +1716,32 @@ class _DatabaseManager:
 
     def query_instances(
         self,
-        study_instance_uid: Optional[str] = None,
-        series_instance_uid: Optional[str] = None,
-        fuzzymatching: Optional[bool] = None,
-        limit: Optional[int] = None,
-        offset: Optional[int] = None,
-        fields: Optional[Sequence[str]] = None,
-        search_filters: Optional[Dict[str, Any]] = None,
+        study_instance_uid: str | None = None,
+        series_instance_uid: str | None = None,
+        fuzzymatching: bool | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+        fields: Sequence[str] | None = None,
+        search_filters: dict[str, Any] | None = None,
         get_remaining: bool = False
-    ) -> List[Dict[str, dict]]:
+    ) -> list[dict[str, dict]]:
         """Search for instances.
 
         Parameters
         ----------
-        study_instance_uid: Union[str, None], optional
+        study_instance_uid: str | None, optional
             Study Instance UID
-        series_instance_uid: Union[str, None], optional
+        series_instance_uid: str | None, optional
             Series Instance UID
-        fuzzymatching: Union[bool, None], optional
+        fuzzymatching: bool | None, optional
             Whether fuzzy semantic matching should be performed
-        limit: Union[int, None], optional
+        limit: int | None, optional
             Maximum number of results that should be returned
-        offset: Union[int, None], optional
+        offset: int | None, optional
             Number of results that should be skipped
-        fields: Union[Sequence[str], None], optional
+        fields: Sequence[str] | None, optional
             Names of fields (attributes) that should be included in results
-        search_filters: Union[dict, None], optional
+        search_filters: dict | None, optional
             Search filter criteria as key-value pairs, where *key* is a keyword
             or a tag of the attribute and *value* is the expected value that
             should match
@@ -1761,7 +1750,7 @@ class _DatabaseManager:
 
         Returns
         -------
-        List[Dict[str, dict]]
+        list[dict[str, dict]]
             Instances
             (see `Instance Result Attributes <http://dicom.nema.org/medical/dicom/current/output/chtml/part18/sect_6.7.html#table_6.7.1-2b>`_)
 
@@ -1948,7 +1937,7 @@ class _DatabaseManager:
     def insert_instances(
         self,
         datasets: Sequence[Dataset]
-    ) -> Tuple[List[Tuple[Dataset, Path, bytes]], List[Dataset]]:
+    ) -> tuple[list[tuple[Dataset, Path, bytes]], list[Dataset]]:
         """Insert metadata of one or more DICOM instances.
 
         Parameters
@@ -1958,10 +1947,10 @@ class _DatabaseManager:
 
         Returns
         -------
-        successes: List[Tuple[pydicom.dataset.Dataset, pathlib.Path, bytes]
+        successes: list[tuple[pydicom.dataset.Dataset, pathlib.Path, bytes]
             Datasets that can be stored successfully, as well as the path to
             the file where it should be stored and the file's content
-        failures: List[pydicom.dataset.Dataset]
+        failures: list[pydicom.dataset.Dataset]
             Datasets that cannot be stored
 
         """
@@ -1970,55 +1959,55 @@ class _DatabaseManager:
         # sets to files on disk. This will allow us to "roll back" in case of
         # an error. We may want to consider implementing this in a more
         # sophisticated way in case it becomes a performance bottleneck.
-        studies: Dict[
+        studies: dict[
             str,
-            Tuple[
+            tuple[
                 str,
-                Optional[str],
-                Optional[str],
-                Optional[str],
-                Optional[str],
-                Optional[str],
-                Optional[str],
-                Optional[str],
-                Optional[str],
+                str | None,
+                str | None,
+                str | None,
+                str | None,
+                str | None,
+                str | None,
+                str | None,
+                str | None,
             ]
         ] = {}
-        series: Dict[
+        series: dict[
             str,
-            Tuple[
+            tuple[
                 str,
                 str,
                 str,
-                Optional[str],
-                Optional[int],
+                str | None,
+                int | None,
             ]
         ] = {}
-        instances: Dict[
+        instances: dict[
             str,
-            Tuple[
+            tuple[
                 str,
                 str,
                 str,
                 str,
-                Optional[int],
-                Optional[int],
-                Optional[int],
-                Optional[int],
-                Optional[int],
-                Optional[int],
-                Optional[int],
-                Optional[str],
-                Optional[int],
-                Optional[int],
+                int | None,
+                int | None,
+                int | None,
+                int | None,
+                int | None,
+                int | None,
+                int | None,
+                str | None,
+                int | None,
+                int | None,
                 str,
                 str,
                 int,
                 np.ndarray
             ]
         ] = {}
-        successes: List[Tuple[Dataset, Path, bytes]] = []
-        failures: List[Dataset] = []
+        successes: list[tuple[Dataset, Path, bytes]] = []
+        failures: list[Dataset] = []
         for ds in datasets:
             logger.info(
                 f'store instance "{ds.SOPInstanceUID}" '
@@ -2067,7 +2056,7 @@ class _DatabaseManager:
                     )
                     pixel_data_offset = fp.tell()
 
-                    pixel_data_element: Union[DataElement, None] = None
+                    pixel_data_element: DataElement | None = None
                     for pixel_data_tag in _PIXEL_DATA_TAGS:
                         try:
                             pixel_data_element = ds[pixel_data_tag]
@@ -2127,7 +2116,7 @@ def _create_client_error(
     method: str,
     url: str,
     reason: str,
-    headers: Optional[Dict[str, Any]] = None,
+    headers: dict[str, Any] | None = None,
     status_code: int = 400
 ) -> requests.HTTPError:
     """Raise an IOError for a client error.
@@ -2140,7 +2129,7 @@ def _create_client_error(
         URL of the HTTP request message
     reason: str
         Reason that should be included in the HTTP response message
-    headers: Union[Dict[str, Any], None], optional
+    headers: dict[str, Any] | None, optional
         Headers of the HTTP request message
     status_code: int, optional
         Status code of the HTTP response message
@@ -2179,7 +2168,7 @@ def _create_server_error(
     method: str,
     url: str,
     reason: str,
-    headers: Optional[Dict[str, Any]] = None,
+    headers: dict[str, Any] | None = None,
     status_code: int = 500
 ) -> requests.HTTPError:
     """Raise an IOError for a server error.
@@ -2192,7 +2181,7 @@ def _create_server_error(
         URL of the HTTP request message
     reason: str
         Reason that should be included in the HTTP response message
-    headers: Union[Dict[str, Any], None], optional
+    headers: dict[str, Any] | None, optional
         Headers of the HTTP request message
     status_code: int, optional
         Status code of the HTTP response message
@@ -2256,13 +2245,13 @@ class DICOMfileClient:
         Name of the protocol (``None``)
     url_prefix: str
         URL path prefix for DICOMweb services (part of `base_url`)
-    qido_url_prefix: Union[str, None]
+    qido_url_prefix: str | None
         URL path prefix for QIDO-RS (not part of `base_url`)
-    wado_url_prefix: Union[str, None]
+    wado_url_prefix: str | None
         URL path prefix for WADO-RS (not part of `base_url`)
-    stow_url_prefix: Union[str, None]
+    stow_url_prefix: str | None
         URL path prefix for STOW-RS (not part of `base_url`)
-    delete_url_prefix: Union[str, None]
+    delete_url_prefix: str | None
         URL path prefix for DELETE (not part of `base_url`)
 
     """
@@ -2273,7 +2262,7 @@ class DICOMfileClient:
         update_db: bool = False,
         recreate_db: bool = False,
         in_memory: bool = False,
-        db_dir: Optional[Union[Path, str]] = None,
+        db_dir: Path | str | None = None,
         readonly: bool = False
     ):
         """Instantiate client.
@@ -2296,7 +2285,7 @@ class DICOMfileClient:
         in_memory: bool, optional
             Whether the database should only be stored in memory (default:
             ``False``).
-        db_dir: Union[pathlib.Path, str, None], optional
+        db_dir: pathlib.Path | str | None, optional
             Path to directory where database files should be stored (defaults
             to `base_dir`)
         readonly: bool, optional
@@ -2361,13 +2350,13 @@ class DICOMfileClient:
 
     def _get_studies_url(
         self,
-        study_instance_uid: Optional[str] = None
+        study_instance_uid: str | None = None
     ) -> str:
         """Construct URL for study-level requests.
 
         Parameters
         ----------
-        study_instance_uid: Union[str, None], optional
+        study_instance_uid: str | None, optional
             Study Instance UID
 
         Returns
@@ -2382,16 +2371,16 @@ class DICOMfileClient:
 
     def _get_series_url(
         self,
-        study_instance_uid: Optional[str] = None,
-        series_instance_uid: Optional[str] = None
+        study_instance_uid: str | None = None,
+        series_instance_uid: str | None = None
     ) -> str:
         """Construct URL for series-level requests.
 
         Parameters
         ----------
-        study_instance_uid: Union[str, None], optional
+        study_instance_uid: str | None, optional
             Study Instance UID
-        series_instance_uid: Union[str, None], optional
+        series_instance_uid: str | None, optional
             Series Instance UID
 
         Returns
@@ -2416,19 +2405,19 @@ class DICOMfileClient:
 
     def _get_instances_url(
         self,
-        study_instance_uid: Optional[str] = None,
-        series_instance_uid: Optional[str] = None,
-        sop_instance_uid: Optional[str] = None
+        study_instance_uid: str | None = None,
+        series_instance_uid: str | None = None,
+        sop_instance_uid: str | None = None
     ) -> str:
         """Construct URL for instance-level requests.
 
         Parameters
         ----------
-        study_instance_uid: Union[str, None], optional
+        study_instance_uid: str | None, optional
             Study Instance UID
-        series_instance_uid: Union[str, None], optional
+        series_instance_uid: str | None, optional
             Series Instance UID
-        sop_instance_uid: Union[str, None], optional
+        sop_instance_uid: str | None, optional
             SOP Instance UID
 
         Returns
@@ -2462,26 +2451,26 @@ class DICOMfileClient:
 
     def search_for_studies(
         self,
-        fuzzymatching: Optional[bool] = None,
-        limit: Optional[int] = None,
-        offset: Optional[int] = None,
-        fields: Optional[Sequence[str]] = None,
-        search_filters: Optional[Dict[str, Any]] = None,
+        fuzzymatching: bool | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+        fields: Sequence[str] | None = None,
+        search_filters: dict[str, Any] | None = None,
         get_remaining: bool = False
-    ) -> List[Dict[str, dict]]:
+    ) -> list[dict[str, dict]]:
         """Search for studies.
 
         Parameters
         ----------
-        fuzzymatching: Union[bool, None], optional
+        fuzzymatching: bool | None, optional
             Whether fuzzy semantic matching should be performed
-        limit: Union[int, None], optional
+        limit: int | None, optional
             Maximum number of results that should be returned
-        offset: Union[int, None], optional
+        offset: int | None, optional
             Number of results that should be skipped
-        fields: Union[Sequence[str], None], optional
+        fields: Sequence[str] | None, optional
             Names of fields (attributes) that should be included in results
-        search_filters: Union[dict, None], optional
+        search_filters: dict | None, optional
             Search filter criteria as key-value pairs, where *key* is a keyword
             or a tag of the attribute and *value* is the expected value that
             should match
@@ -2490,7 +2479,7 @@ class DICOMfileClient:
 
         Returns
         -------
-        List[Dict[str, dict]]
+        list[dict[str, dict]]
             Studies
             (see `Study Result Attributes <http://dicom.nema.org/medical/dicom/current/output/chtml/part18/sect_6.7.html#table_6.7.1-2>`_)
 
@@ -2525,29 +2514,29 @@ class DICOMfileClient:
 
     def search_for_series(
         self,
-        study_instance_uid: Optional[str] = None,
-        fuzzymatching: Optional[bool] = None,
-        limit: Optional[int] = None,
-        offset: Optional[int] = None,
-        fields: Optional[Sequence[str]] = None,
-        search_filters: Optional[Dict[str, Any]] = None,
+        study_instance_uid: str | None = None,
+        fuzzymatching: bool | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+        fields: Sequence[str] | None = None,
+        search_filters: dict[str, Any] | None = None,
         get_remaining: bool = False
-    ) -> List[Dict[str, dict]]:
+    ) -> list[dict[str, dict]]:
         """Search for series.
 
         Parameters
         ----------
-        study_instance_uid: Union[str, None], optional
+        study_instance_uid: str | None, optional
             Study Instance UID
-        fuzzymatching: Union[bool, None], optional
+        fuzzymatching: bool | None, optional
             Whether fuzzy semantic matching should be performed
-        limit: Union[int, None], optional
+        limit: int | None, optional
             Maximum number of results that should be returned
-        offset: Union[int, None], optional
+        offset: int | None, optional
             Number of results that should be skipped
-        fields: Union[Sequence[str], None], optional
+        fields: Sequence[str] | None, optional
             Names of fields (attributes) that should be included in results
-        search_filters: Union[dict, None], optional
+        search_filters: dict | None, optional
             Search filter criteria as key-value pairs, where *key* is a keyword
             or a tag of the attribute and *value* is the expected value that
             should match
@@ -2556,7 +2545,7 @@ class DICOMfileClient:
 
         Returns
         -------
-        List[Dict[str, dict]]
+        list[dict[str, dict]]
             Series
             (see `Series Result Attributes <http://dicom.nema.org/medical/dicom/current/output/chtml/part18/sect_6.7.html#table_6.7.1-2a>`_)
 
@@ -2588,32 +2577,32 @@ class DICOMfileClient:
 
     def search_for_instances(
         self,
-        study_instance_uid: Optional[str] = None,
-        series_instance_uid: Optional[str] = None,
-        fuzzymatching: Optional[bool] = None,
-        limit: Optional[int] = None,
-        offset: Optional[int] = None,
-        fields: Optional[Sequence[str]] = None,
-        search_filters: Optional[Dict[str, Any]] = None,
+        study_instance_uid: str | None = None,
+        series_instance_uid: str | None = None,
+        fuzzymatching: bool | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+        fields: Sequence[str] | None = None,
+        search_filters: dict[str, Any] | None = None,
         get_remaining: bool = False
-    ) -> List[Dict[str, dict]]:
+    ) -> list[dict[str, dict]]:
         """Search for instances.
 
         Parameters
         ----------
-        study_instance_uid: Union[str, None], optional
+        study_instance_uid: str | None, optional
             Study Instance UID
-        series_instance_uid: Union[str, None], optional
+        series_instance_uid: str | None, optional
             Series Instance UID
-        fuzzymatching: Union[bool, None], optional
+        fuzzymatching: bool | None, optional
             Whether fuzzy semantic matching should be performed
-        limit: Union[int, None], optional
+        limit: int | None, optional
             Maximum number of results that should be returned
-        offset: Union[int, None], optional
+        offset: int | None, optional
             Number of results that should be skipped
-        fields: Union[Sequence[str], None], optional
+        fields: Sequence[str] | None, optional
             Names of fields (attributes) that should be included in results
-        search_filters: Union[dict, None], optional
+        search_filters: dict | None, optional
             Search filter criteria as key-value pairs, where *key* is a keyword
             or a tag of the attribute and *value* is the expected value that
             should match
@@ -2622,7 +2611,7 @@ class DICOMfileClient:
 
         Returns
         -------
-        List[Dict[str, dict]]
+        list[dict[str, dict]]
             Instances
             (see `Instance Result Attributes <http://dicom.nema.org/medical/dicom/current/output/chtml/part18/sect_6.7.html#table_6.7.1-2b>`_)
 
@@ -2663,19 +2652,19 @@ class DICOMfileClient:
     def retrieve_bulkdata(
         self,
         url: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        byte_range: Optional[Tuple[int, int]] = None
-    ) -> List[bytes]:
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        byte_range: tuple[int, int] | None = None
+    ) -> list[bytes]:
         """Retrieve bulk data at a given location.
 
         Parameters
         ----------
         url: str
             Location of the bulk data
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes
-        byte_range: Union[Tuple[int, int], None], optional
+        byte_range: tuple[int, int] | None, optional
             Start and end of byte range
 
         Returns
@@ -2708,8 +2697,8 @@ class DICOMfileClient:
     def iter_bulkdata(
         self,
         url: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        byte_range: Optional[Tuple[int, int]] = None
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        byte_range: tuple[int, int] | None = None
     ) -> Iterator[bytes]:
         """Iterate over bulk data items at a given location.
 
@@ -2717,10 +2706,10 @@ class DICOMfileClient:
         ----------
         url: str
             Location of the bulk data
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes
-        byte_range: Union[Tuple[int, int], None], optional
+        byte_range: tuple[int, int] | None, optional
             Start and end of byte range
 
         Returns
@@ -2752,7 +2741,7 @@ class DICOMfileClient:
     def retrieve_study_metadata(
         self,
         study_instance_uid: str,
-    ) -> List[Dict[str, dict]]:
+    ) -> list[dict[str, dict]]:
         """Retrieve metadata of instances in a study.
 
         Parameters
@@ -2762,7 +2751,7 @@ class DICOMfileClient:
 
         Returns
         -------
-        List[Dict[str, Any]]
+        list[dict[str, Any]]
             Metadata of each instance in study
 
         """
@@ -2795,7 +2784,7 @@ class DICOMfileClient:
     def iter_study(
         self,
         study_instance_uid: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None
+        media_types: tuple[str | tuple[str, str], ...] | None = None
     ) -> Iterator[Dataset]:
         """Iterate over all instances of a study.
 
@@ -2803,7 +2792,7 @@ class DICOMfileClient:
         ----------
         study_instance_uid: str
             Study Instance UID
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes
 
@@ -2850,15 +2839,15 @@ class DICOMfileClient:
     def retrieve_study(
         self,
         study_instance_uid: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None
-    ) -> List[Dataset]:
+        media_types: tuple[str | tuple[str, str], ...] | None = None
+    ) -> list[Dataset]:
         """Retrieve all instances of a study.
 
         Parameters
         ----------
         study_instance_uid: str
             Study Instance UID
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes
 
@@ -2889,7 +2878,7 @@ class DICOMfileClient:
         self,
         study_instance_uid: str,
         series_instance_uid: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None
+        media_types: tuple[str | tuple[str, str], ...] | None = None
     ) -> Iterator[Dataset]:
         """Iterate over all instances of a series.
 
@@ -2899,7 +2888,7 @@ class DICOMfileClient:
             Study Instance UID
         series_instance_uid: str
             Series Instance UID
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes
 
@@ -2945,8 +2934,8 @@ class DICOMfileClient:
         self,
         study_instance_uid: str,
         series_instance_uid: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None
-    ) -> List[Dataset]:
+        media_types: tuple[str | tuple[str, str], ...] | None = None
+    ) -> list[Dataset]:
         """Retrieve all instances of a series.
 
         Parameters
@@ -2955,7 +2944,7 @@ class DICOMfileClient:
             Study Instance UID
         series_instance_uid: str
             Series Instance UID
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes
 
@@ -2992,8 +2981,8 @@ class DICOMfileClient:
     def retrieve_series_rendered(
         self, study_instance_uid,
         series_instance_uid,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        params: Optional[Dict[str, Any]] = None
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        params: dict[str, Any] | None = None
     ) -> bytes:
         """Retrieve rendered representation of a series.
 
@@ -3003,12 +2992,12 @@ class DICOMfileClient:
             Study Instance UID
         series_instance_uid: str
             Series Instance UID
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types (choices: ``"image/jpeg"``, ``"image/jp2"``,
             ``"image/gif"``, ``"image/png"``, ``"video/gif"``, ``"video/mp4"``,
             ``"video/h265"``, ``"text/html"``, ``"text/plain"``,
             ``"text/xml"``, ``"text/rtf"``, ``"application/pdf"``)
-        params: Union[Dict[str, Any], None], optional
+        params: dict[str, Any] | None, optional
             Additional parameters relevant for given `media_type`,
             e.g., ``{"quality": 95}`` for ``"image/jpeg"``
 
@@ -3034,7 +3023,7 @@ class DICOMfileClient:
         self,
         study_instance_uid: str,
         series_instance_uid: str
-    ) -> List[Dict[str, dict]]:
+    ) -> list[dict[str, dict]]:
         """Retrieve metadata of instances in a series.
 
         Parameters
@@ -3046,7 +3035,7 @@ class DICOMfileClient:
 
         Returns
         -------
-        List[Dict[str, Any]]
+        list[dict[str, Any]]
             Metadata of each instance in series
 
         """
@@ -3089,7 +3078,7 @@ class DICOMfileClient:
         study_instance_uid: str,
         series_instance_uid: str,
         sop_instance_uid: str,
-    ) -> Dict[str, dict]:
+    ) -> dict[str, dict]:
         """Retrieve metadata of a single instance.
 
         Parameters
@@ -3103,7 +3092,7 @@ class DICOMfileClient:
 
         Returns
         -------
-        Dict[str, Any]
+        dict[str, Any]
             Metadata of instance
 
         """
@@ -3137,7 +3126,7 @@ class DICOMfileClient:
         study_instance_uid: str,
         series_instance_uid: str,
         sop_instance_uid: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None
+        media_types: tuple[str | tuple[str, str], ...] | None = None
     ) -> Dataset:
         """Retrieve metadata of a single instance.
 
@@ -3149,7 +3138,7 @@ class DICOMfileClient:
             Series Instance UID
         sop_instance_uid: str
             SOP Instance UID
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes
 
@@ -3290,8 +3279,8 @@ class DICOMfileClient:
         study_instance_uid: str,
         series_instance_uid: str,
         sop_instance_uid: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        params: Optional[Dict[str, Any]] = None
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        params: dict[str, Any] | None = None
     ) -> bytes:
         """Retrieve an individual, server-side rendered instance.
 
@@ -3303,12 +3292,12 @@ class DICOMfileClient:
             Series Instance UID
         sop_instance_uid: str
             SOP Instance UID
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types (choices: ``"image/jpeg"``, ``"image/jp2"``,
             ``"image/gif"``, ``"image/png"``, ``"video/gif"``, ``"video/mp4"``,
             ``"video/h265"``, ``"text/html"``, ``"text/plain"``,
             ``"text/xml"``, ``"text/rtf"``, ``"application/pdf"``)
-        params: Union[Dict[str, Any], None], optional
+        params: dict[str, Any] | None, optional
             Additional parameters relevant for given `media_type`,
             e.g., ``{"quality": 95}`` for ``"image/jpeg"``
 
@@ -3407,8 +3396,8 @@ class DICOMfileClient:
         self,
         url: str,
         transfer_syntax_uid: UID,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None
-    ) -> Union[str, None]:
+        media_types: tuple[str | tuple[str, str], ...] | None = None
+    ) -> str | None:
         transfer_syntax_uid_lut = {
             '1.2.840.10008.1.2.1': 'application/octet-stream',
             '1.2.840.10008.1.2.4.50': 'image/jpeg',
@@ -3557,8 +3546,8 @@ class DICOMfileClient:
         study_instance_uid: str,
         series_instance_uid: str,
         sop_instance_uid: str,
-        frame_numbers: List[int],
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None
+        frame_numbers: list[int],
+        media_types: tuple[str | tuple[str, str], ...] | None = None
     ) -> Iterator[bytes]:
         """Iterate over frames of an image instance.
 
@@ -3570,9 +3559,9 @@ class DICOMfileClient:
             Series Instance UID
         sop_instance_uid: str
             SOP Instance UID
-        frame_numbers: List[int]
+        frame_numbers: list[int]
             Frame numbers
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes
 
@@ -3703,9 +3692,9 @@ class DICOMfileClient:
         study_instance_uid: str,
         series_instance_uid: str,
         sop_instance_uid: str,
-        frame_numbers: List[int],
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None
-    ) -> List[bytes]:
+        frame_numbers: list[int],
+        media_types: tuple[str | tuple[str, str], ...] | None = None
+    ) -> list[bytes]:
         """Retrieve one or more frames of an image instance.
 
         Parameters
@@ -3716,15 +3705,15 @@ class DICOMfileClient:
             Series Instance UID
         sop_instance_uid: str
             SOP Instance UID
-        frame_numbers: List[int]
+        frame_numbers: list[int]
             Frame numbers
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes
 
         Returns
         -------
-        List[bytes]
+        list[bytes]
             Frames
 
         """  # noqa: E501
@@ -3851,9 +3840,9 @@ class DICOMfileClient:
         study_instance_uid: str,
         series_instance_uid: str,
         sop_instance_uid: str,
-        frame_numbers: List[int],
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        params: Optional[Dict[str, str]] = None,
+        frame_numbers: list[int],
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        params: dict[str, str] | None = None,
     ) -> bytes:
         """Retrieve server-side rendered frames of an image instance.
 
@@ -3865,12 +3854,12 @@ class DICOMfileClient:
             Series Instance UID
         sop_instance_uid: str
             SOP Instance UID
-        frame_numbers: List[int]
+        frame_numbers: list[int]
             Frame numbers
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes
-        params: Union[Dict[str, str], None], optional
+        params: dict[str, str] | None, optional
             Additional query parameters
 
         Returns
@@ -3975,10 +3964,10 @@ class DICOMfileClient:
     def _get_image_codec_parameters(
         self,
         transfer_syntax_uid: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        params: Optional[Dict[str, str]] = None,
-        icc_profile: Optional[bytes] = None
-    ) -> Tuple[Optional[str], Dict[str, Any]]:
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        params: dict[str, str] | None = None,
+        icc_profile: bytes | None = None
+    ) -> tuple[str | None, dict[str, Any]]:
         if media_types is not None:
             acceptable_media_types = list(set([
                 m[0]
@@ -4027,7 +4016,7 @@ class DICOMfileClient:
             else:
                 image_type = 'jpeg'
 
-        image_kwargs: Dict[str, Any] = {
+        image_kwargs: dict[str, Any] = {
             # Avoid re-compression when encoding in PNG format
             'png': {'compress_level': 0, 'optimize': False},
             'jpeg': {'quality': 100, 'optimize': False},
@@ -4060,13 +4049,13 @@ class DICOMfileClient:
 
     @staticmethod
     def lookup_keyword(
-        tag: Union[int, str, Tuple[int, int], BaseTag]
+        tag: int | str | tuple[int, int] | BaseTag
     ) -> str:
         """Look up the keyword of a DICOM attribute.
 
         Parameters
         ----------
-        tag: Union[str, int, Tuple[int, int], pydicom.tag.BaseTag]
+        tag: str | int | tuple[int, int] | pydicom.tag.BaseTag
             Attribute tag (e.g. ``"00080018"``)
 
         Returns
@@ -4104,7 +4093,7 @@ class DICOMfileClient:
     def store_instances(
         self,
         datasets: Sequence[Dataset],
-        study_instance_uid: Optional[str] = None
+        study_instance_uid: str | None = None
     ) -> Dataset:
         """Store instances.
 
@@ -4112,7 +4101,7 @@ class DICOMfileClient:
         ----------
         datasets: Sequence[pydicom.dataset.Dataset]
             Instances that should be stored
-        study_instance_uid: Union[str, None], optional
+        study_instance_uid: str | None, optional
             Study Instance UID
 
         Returns

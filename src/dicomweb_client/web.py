@@ -8,19 +8,8 @@ import logging
 from enum import Enum
 from http import HTTPStatus
 from io import BytesIO
-from typing import (
-    Any,
-    Callable,
-    Dict,
-    Iterator,
-    List,
-    Mapping,
-    Optional,
-    Set,
-    Sequence,
-    Union,
-    Tuple,
-)
+from typing import Any
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from urllib.parse import urlencode, urlparse
 from warnings import warn
 from xml.etree.ElementTree import (
@@ -44,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 
 def _load_xml_dataset(dataset: Element) -> pydicom.dataset.Dataset:
-    """Load DICOM Data Set in DICOM XML format.
+    """Load DICOM Data set in DICOM XML format.
 
     Parameters
     ----------
@@ -61,7 +50,7 @@ def _load_xml_dataset(dataset: Element) -> pydicom.dataset.Dataset:
     for element in dataset:
         keyword = element.attrib['keyword']
         vr = element.attrib['vr']
-        value: Optional[Union[List[Any], str, int, float]]
+        value: list[Any] | str | int | float | None
         if vr == 'SQ':
             value = [
                 _load_xml_dataset(item)
@@ -149,19 +138,19 @@ class DICOMwebClient:
         Number of the port to which the server listens
     url_prefix: str
         URL path prefix for DICOMweb services (part of `base_url`)
-    qido_url_prefix: Union[str, None]
+    qido_url_prefix: str | None
         URL path prefix for QIDO-RS (not part of `base_url`)
-    wado_url_prefix: Union[str, None]
+    wado_url_prefix: str | None
         URL path prefix for WADO-RS (not part of `base_url`)
-    stow_url_prefix: Union[str, None]
+    stow_url_prefix: str | None
         URL path prefix for STOW-RS (not part of `base_url`)
-    delete_url_prefix: Union[str, None]
+    delete_url_prefix: str | None
         URL path prefix for DELETE (not part of `base_url`)
 
     """
 
     def set_chunk_size(self, chunk_size: int) -> None:
-        """Set value of `chunk_size` attribute.
+        """set value of `chunk_size` attribute.
 
         Parameters
         ----------
@@ -175,7 +164,7 @@ class DICOMwebClient:
         self._chunk_size = chunk_size
 
     def set_force_read(self, force_read: bool) -> None:
-        """Set value of `force_read` attribute.
+        """set value of `force_read` attribute.
 
         Parameters
         ----------
@@ -193,14 +182,14 @@ class DICOMwebClient:
         retry: bool = True,
         max_attempts: int = 5,
         wait_exponential_multiplier: int = 1000,
-        retriable_error_codes: Tuple[HTTPStatus, ...] = (
+        retriable_error_codes: tuple[HTTPStatus, ...] = (
             HTTPStatus.TOO_MANY_REQUESTS,
             HTTPStatus.REQUEST_TIMEOUT,
             HTTPStatus.SERVICE_UNAVAILABLE,
             HTTPStatus.GATEWAY_TIMEOUT,
         )
     ) -> None:
-        """Set parameters for HTTP retrying logic.
+        """set parameters for HTTP retrying logic.
 
         These parameters determine whether and how individual HTTP requests
         will be retried in case the origin server responds with an error code
@@ -219,7 +208,7 @@ class DICOMwebClient:
         wait_exponential_multiplier: float, optional
             Exponential multiplier applied to delay between attempts in ms.
         retriable_error_codes: tuple, optional
-            Tuple of HTTP error codes to retry if raised.
+            tuple of HTTP error codes to retry if raised.
 
         """
         self._http_retry = retry
@@ -255,14 +244,14 @@ class DICOMwebClient:
     def __init__(
         self,
         url: str,
-        session: Optional[requests.Session] = None,
-        qido_url_prefix: Optional[str] = None,
-        wado_url_prefix: Optional[str] = None,
-        stow_url_prefix: Optional[str] = None,
-        delete_url_prefix: Optional[str] = None,
-        proxies: Optional[Dict[str, str]] = None,
-        headers: Optional[Dict[str, str]] = None,
-        callback: Optional[Callable] = None,
+        session: requests.Session | None = None,
+        qido_url_prefix: str | None = None,
+        wado_url_prefix: str | None = None,
+        stow_url_prefix: str | None = None,
+        delete_url_prefix: str | None = None,
+        proxies: dict[str, str] | None = None,
+        headers: dict[str, str] | None = None,
+        callback: Callable | None = None,
         chunk_size: int = 10**6,
         permissive_uid: bool = False,
         timeout: float | tuple = 20,
@@ -276,24 +265,24 @@ class DICOMwebClient:
             Unique resource locator of the DICOMweb service consisting of
             protocol, hostname (IP address or DNS name) of the machine that
             hosts the service and optionally port number and path prefix
-        session: Union[requests.Session, None], optional
+        session: requests.Session | None, optional
             Session required to make connections to the DICOMweb service
             (see ``dicomweb_client.session_utils`` module to create a valid
             session if necessary)
-        qido_url_prefix: Union[str, None], optional
+        qido_url_prefix: str | None, optional
             URL path prefix for QIDO RESTful services
-        wado_url_prefix: Union[str, None], optional
+        wado_url_prefix: str | None, optional
             URL path prefix for WADO RESTful services
-        stow_url_prefix: Union[str, None], optional
+        stow_url_prefix: str | None, optional
             URL path prefix for STOW RESTful services
-        delete_url_prefix: Union[str, None], optional
+        delete_url_prefix: str | None, optional
             URL path prefix for DELETE RESTful services
-        proxies: Union[Dict[str, str], None], optional
+        proxies: dict[str, str] | None, optional
             Mapping of protocol or protocol + host to the URL of a proxy server
-        headers: Union[Dict[str, str], None], optional
+        headers: dict[str, str] | None, optional
             Custom headers that should be included in request messages,
             e.g., authentication tokens
-        callback: Union[Callable[[requests.Response, ...], requests.Response], None], optional
+        callback: Callable[[requests.Response, ...], requests.Response] | None, optional
             Callback function to manipulate responses generated from requests
             (see `requests event hooks <http://docs.python-requests.org/en/master/user/advanced/#event-hooks>`_)
         chunk_size: int, optional
@@ -439,7 +428,7 @@ class DICOMwebClient:
     def _get_studies_url(
         self,
         transaction: _Transaction,
-        study_instance_uid: Optional[str] = None
+        study_instance_uid: str | None = None
     ) -> str:
         """Construct URL for study-level requests.
 
@@ -447,7 +436,7 @@ class DICOMwebClient:
         ----------
         transaction: dicomweb_client.api._Transaction
             Type of transaction
-        study_instance_uid: Union[str, None], optional
+        study_instance_uid: str | None, optional
             Study Instance UID
 
         Returns
@@ -469,8 +458,8 @@ class DICOMwebClient:
     def _get_series_url(
         self,
         transaction: _Transaction,
-        study_instance_uid: Optional[str] = None,
-        series_instance_uid: Optional[str] = None
+        study_instance_uid: str | None = None,
+        series_instance_uid: str | None = None
     ) -> str:
         """Construct URL for series-level requests.
 
@@ -478,9 +467,9 @@ class DICOMwebClient:
         ----------
         transaction: dicomweb_client.api._Transaction
             Type of transaction
-        study_instance_uid: Union[str, None], optional
+        study_instance_uid: str | None, optional
             Study Instance UID
-        series_instance_uid: Union[str, None], optional
+        series_instance_uid: str | None, optional
             Series Instance UID
 
         Returns
@@ -513,9 +502,9 @@ class DICOMwebClient:
     def _get_instances_url(
         self,
         transaction: _Transaction,
-        study_instance_uid: Optional[str] = None,
-        series_instance_uid: Optional[str] = None,
-        sop_instance_uid: Optional[str] = None
+        study_instance_uid: str | None = None,
+        series_instance_uid: str | None = None,
+        sop_instance_uid: str | None = None
     ) -> str:
         """Construct URL for instance-level requests.
 
@@ -523,11 +512,11 @@ class DICOMwebClient:
         ----------
         transaction: dicomweb_client.api._Transaction
             Type of transaction
-        study_instance_uid: Union[str, None], optional
+        study_instance_uid: str | None, optional
             Study Instance UID
-        series_instance_uid: Union[str, None], optional
+        series_instance_uid: str | None, optional
             Series Instance UID
-        sop_instance_uid: Union[str, None], optional
+        sop_instance_uid: str | None, optional
             SOP Instance UID
 
         Returns
@@ -572,8 +561,8 @@ class DICOMwebClient:
     def _http_get(
         self,
         url: str,
-        params: Optional[Dict[str, Any]] = None,
-        headers: Optional[Dict[str, str]] = None,
+        params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
         stream: bool = False
     ) -> requests.models.Response:
         """Perform an HTTP GET request.
@@ -582,9 +571,9 @@ class DICOMwebClient:
         ----------
         url: str
             Unique resource locator
-        params: Union[Dict[str, Any], None], optional
+        params: dict[str, Any] | None, optional
             Query parameters
-        headers: Union[Dict[str, str], None], optional
+        headers: dict[str, str] | None, optional
             Request message headers
         stream: bool, optional
             Whether data should be streamed (i.e., requested using chunked
@@ -603,7 +592,7 @@ class DICOMwebClient:
         )
         def _invoke_get_request(
             url: str,
-            headers: Optional[Dict[str, str]] = None
+            headers: dict[str, str] | None = None
         ) -> requests.models.Response:
             logger.debug(f'GET: {url} {headers}')
             # Setting stream allows for retrieval of data using chunked transer
@@ -637,17 +626,17 @@ class DICOMwebClient:
     def _http_get_application_json(
         self,
         url: str,
-        params: Optional[Dict[str, Any]] = None,
+        params: dict[str, Any] | None = None,
         stream: bool = False,
         get_remaining: bool = False
-    ) -> List[Dict[str, dict]]:
+    ) -> list[dict[str, dict]]:
         """GET a resource with "applicaton/dicom+json" media type.
 
         Parameters
         ----------
         url: str
             Unique resource locator
-        params: Union[Dict[str, Any], None], optional
+        params: dict[str, Any] | None, optional
             Query parameters
         stream: bool, optional
             Whether data should be streamed (i.e., requested using chunked
@@ -657,7 +646,7 @@ class DICOMwebClient:
 
         Returns
         -------
-        List[str, dict]
+        list[str, dict]
             Content of HTTP message body in DICOM JSON format
 
         """
@@ -696,7 +685,7 @@ class DICOMwebClient:
             return get(url, params, stream)
 
     @classmethod
-    def _extract_part_content(cls, part: bytes) -> Union[bytes, None]:
+    def _extract_part_content(cls, part: bytes) -> bytes | None:
         """Extract the content of a single part of a multipart response message.
 
         Parameters
@@ -706,7 +695,7 @@ class DICOMwebClient:
 
         Returns
         -------
-        Union[bytes, None]
+        bytes | None
             Content of the message part or ``None`` in case the message
             part is empty
 
@@ -894,13 +883,13 @@ class DICOMwebClient:
     @classmethod
     def _build_range_header_field_value(
         cls,
-        byte_range: Optional[Tuple[int, int]] = None
+        byte_range: tuple[int, int] | None = None
     ) -> str:
         """Build a range header field value for a request message.
 
         Parameters
         ----------
-        byte_range: Union[Tuple[int, int], None], optional
+        byte_range: tuple[int, int] | None, optional
             Start and end of byte range
 
         Returns
@@ -923,16 +912,16 @@ class DICOMwebClient:
     @classmethod
     def _build_accept_header_field_value(
         cls,
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None],
-        supported_media_types: Set[str]
+        media_types: tuple[str | tuple[str, str], ...] | None,
+        supported_media_types: set[str]
     ) -> str:
         """Build an accept header field value for a request message.
 
         Parameters
         ----------
-        media_types: Union[Tuple[str], None]
+        media_types: tuple[str] | None
             Acceptable media types
-        supported_media_types: Set[str]
+        supported_media_types: set[str]
             Supported media types
 
         Returns
@@ -964,20 +953,18 @@ class DICOMwebClient:
     @classmethod
     def _build_multipart_accept_header_field_value(
         cls,
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None],
-        supported_media_types: Union[
-            Mapping[str, Union[str, Tuple[str, ...]]], Set[str]
-        ]
+        media_types: tuple[str | tuple[str, str], ...] | None,
+        supported_media_types: Mapping[str, str | tuple[str, ...]] | set[str]
     ) -> str:
         """Build an accept header field value for a multipart request message.
 
         Parameters
         ----------
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None]
+        media_types: tuple[str | tuple[str, str], ...] | None
             Acceptable media types and optionally the UIDs of the corresponding
             transfer syntaxes
-        supported_media_types: Union[Mapping[str, Union[str, Tuple[str, ...]]], Set[str]]
-            Set of supported media types or mapping of transfer syntaxes
+        supported_media_types: Mapping[str, str | tuple[str, ...]] | set[str]
+            set of supported media types or mapping of transfer syntaxes
             to their corresponding media types
 
         Returns
@@ -1063,8 +1050,8 @@ class DICOMwebClient:
     def _http_get_multipart_application_dicom(
         self,
         url: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        params: Optional[Dict[str, Any]] = None,
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        params: dict[str, Any] | None = None,
         stream: bool = False
     ) -> Iterator[pydicom.dataset.Dataset]:
         """GET a multipart resource with "applicaton/dicom" media type.
@@ -1073,11 +1060,11 @@ class DICOMwebClient:
         ----------
         url: str
             Unique resource locator
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes, (defaults to
             ``("application/dicom", "1.2.840.10008.1.2.1")``)
-        params: Union[Dict[str, Any], None], optional
+        params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
         stream: bool, optional
             Whether data should be streamed (i.e., requested using chunked
@@ -1151,9 +1138,9 @@ class DICOMwebClient:
     def _http_get_multipart(
         self,
         url: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        byte_range: Optional[Tuple[int, int]] = None,
-        params: Optional[Dict[str, Any]] = None,
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        byte_range: tuple[int, int] | None = None,
+        params: dict[str, Any] | None = None,
         stream: bool = False
     ) -> Iterator[bytes]:
         """GET a multipart resource with any media type.
@@ -1162,12 +1149,12 @@ class DICOMwebClient:
         ----------
         url: str
             Unique resource locator
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes (defaults to ``("*/*", )``)
-        byte_range: Union[Tuple[int, int], None], optional
+        byte_range: tuple[int, int] | None, optional
             Start and end of byte range
-        params: Union[Dict[str, Any], None], optional
+        params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
         stream: bool, optional
             Whether data should be streamed (i.e., requested using chunked
@@ -1180,7 +1167,7 @@ class DICOMwebClient:
 
         """  # noqa: E501
         default_media_type = '*/*'
-        supported_media_types: Dict[str, Union[str, Tuple[str, ...]]] = {
+        supported_media_types: dict[str, str | tuple[str, ...]] = {
             '1.2.840.10008.1.2.1': 'application/octet-stream',
             '1.2.840.10008.1.2.5': ('image/dicom-rle', 'image/x-dicom-rle'),
             '1.2.840.10008.1.2.4.50': 'image/jpeg',
@@ -1222,9 +1209,9 @@ class DICOMwebClient:
     def _http_get_multipart_application_octet_stream(
         self,
         url: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        byte_range: Optional[Tuple[int, int]] = None,
-        params: Optional[Dict[str, Any]] = None,
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        byte_range: tuple[int, int] | None = None,
+        params: dict[str, Any] | None = None,
         stream: bool = False
     ) -> Iterator[bytes]:
         """GET a multipart resource with "applicaton/octet-stream" media type.
@@ -1233,13 +1220,13 @@ class DICOMwebClient:
         ----------
         url: str
             Unique resource locator
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes (defaults to
             ``("application/octet-stream", "1.2.840.10008.1.2.1")``)
-        byte_range: Union[Tuple[int, int], None], optional
+        byte_range: tuple[int, int] | None, optional
             Start and end of byte range
-        params: Union[Dict[str, Any], None], optional
+        params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
         stream: bool, optional
             Whether data should be streamed (i.e., requested using chunked
@@ -1276,9 +1263,9 @@ class DICOMwebClient:
     def _http_get_multipart_image(
         self,
         url: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        byte_range: Optional[Tuple[int, int]] = None,
-        params: Optional[Dict[str, Any]] = None,
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        byte_range: tuple[int, int] | None = None,
+        params: dict[str, Any] | None = None,
         stream: bool = False
     ) -> Iterator[bytes]:
         """GET a multipart resource with "image/" media type.
@@ -1287,12 +1274,12 @@ class DICOMwebClient:
         ----------
         url: str
             Unique resource locator
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes
-        byte_range: Union[Tuple[int, int], None], optional
+        byte_range: tuple[int, int] | None, optional
             Start and end of byte range
-        params: Union[Dict[str, Any], None], optional
+        params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
         stream: bool, optional
             Whether data should be streamed (i.e., requested using chunked
@@ -1305,7 +1292,7 @@ class DICOMwebClient:
 
         """  # noqa: E501
         headers = {}
-        supported_media_types: Dict[str, Union[str, Tuple[str, ...]]] = {
+        supported_media_types: dict[str, str | tuple[str, ...]] = {
             '1.2.840.10008.1.2.5': ('image/dicom-rle', 'image/x-dicom-rle'),
             '1.2.840.10008.1.2.4.50': 'image/jpeg',
             '1.2.840.10008.1.2.4.51': 'image/jpeg',
@@ -1337,9 +1324,9 @@ class DICOMwebClient:
     def _http_get_multipart_video(
         self,
         url: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        byte_range: Optional[Tuple[int, int]] = None,
-        params: Optional[Dict[str, Any]] = None,
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        byte_range: tuple[int, int] | None = None,
+        params: dict[str, Any] | None = None,
         stream: bool = False
     ) -> Iterator[bytes]:
         """GET a multipart resource with "video/" media type.
@@ -1348,12 +1335,12 @@ class DICOMwebClient:
         ----------
         url: str
             Unique resource locator
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes
-        byte_range: Union[Tuple[int, int], None], optional
+        byte_range: tuple[int, int] | None, optional
             Start and end of byte range
-        params: Union[Dict[str, Any], None], optional
+        params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
         stream: bool, optional
             Whether data should be streamed (i.e., requested using chunked
@@ -1394,7 +1381,7 @@ class DICOMwebClient:
     def _http_get_application_pdf(
         self,
         url: str,
-        params: Optional[Dict[str, Any]] = None,
+        params: dict[str, Any] | None = None,
         stream: bool = False
     ) -> bytes:
         """GET a resource with "application/pdf" media type.
@@ -1403,7 +1390,7 @@ class DICOMwebClient:
         ----------
         url: str
             Unique resource locator
-        params: Union[Dict[str, Any], None], optional
+        params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
         rendered: bool, optional
             Whether resource should be requested using rendered media types
@@ -1428,8 +1415,8 @@ class DICOMwebClient:
     def _http_get_image(
         self,
         url: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        params: Optional[Dict[str, Any]] = None,
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        params: dict[str, Any] | None = None,
         stream: bool = False
     ) -> bytes:
         """GET a resource with "image/" media type.
@@ -1438,10 +1425,10 @@ class DICOMwebClient:
         ----------
         url: str
             Unique resource locator
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Image media type (choices: ``"image/jpeg"``, ``"image/gif"``,
             ``"image/jp2"``, ``"image/png"``)
-        params: Union[Dict[str, Any], None], optional
+        params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
         stream: bool, optional
             Whether data should be streamed (i.e., requested using chunked
@@ -1476,8 +1463,8 @@ class DICOMwebClient:
     def _http_get_video(
         self,
         url: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        params: Optional[Dict[str, Any]] = None,
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        params: dict[str, Any] | None = None,
         stream: bool = False
     ) -> bytes:
         """GET a resource with "video/" media type.
@@ -1486,10 +1473,10 @@ class DICOMwebClient:
         ----------
         url: str
             Unique resource locator
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Video media type (choices: ``"video/mpeg"``, ``"video/mp4"``,
             ``"video/H265"``)
-        params: Union[Dict[str, Any], None], optional
+        params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
         stream: bool, optional
             Whether data should be streamed (i.e., requested using chunked
@@ -1523,8 +1510,8 @@ class DICOMwebClient:
     def _http_get_text(
         self,
         url: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        params: Optional[Dict[str, Any]] = None,
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        params: dict[str, Any] | None = None,
         stream: bool = False
     ) -> bytes:
         """GET a resource with "text/" media type.
@@ -1533,10 +1520,10 @@ class DICOMwebClient:
         ----------
         url: str
             Unique resource locator
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Text media type (choices: ``"text/html"``, ``"text/plain"``,
             ``"text/xml"``, ``"text/rtf"``)
-        params: Union[Dict[str, Any], None], optional
+        params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
         stream: bool, optional
             Whether data should be streamed (i.e., requested using chunked
@@ -1571,7 +1558,7 @@ class DICOMwebClient:
         self,
         url: str,
         data: bytes,
-        headers: Dict[str, str]
+        headers: dict[str, str]
     ) -> requests.models.Response:
         """Perform a HTTP POST request.
 
@@ -1581,7 +1568,7 @@ class DICOMwebClient:
             unique resource locator
         data: bytes
             HTTP request message payload
-        headers: Dict[str, str]
+        headers: dict[str, str]
             HTTP request message headers
 
         Returns
@@ -1604,7 +1591,7 @@ class DICOMwebClient:
         def _invoke_post_request(
             url: str,
             data: bytes,
-            headers: Optional[Dict[str, str]] = None
+            headers: dict[str, str] | None = None
         ) -> requests.models.Response:
             logger.debug(f'POST: {url} {headers}')
             return self._session.post(
@@ -1727,39 +1714,39 @@ class DICOMwebClient:
 
     def search_for_studies(
         self,
-        fuzzymatching: Optional[bool] = None,
-        limit: Optional[int] = None,
-        offset: Optional[int] = None,
-        fields: Optional[Sequence[str]] = None,
-        search_filters: Optional[Dict[str, Any]] = None,
+        fuzzymatching: bool | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+        fields: Sequence[str] | None = None,
+        search_filters: dict[str, Any] | None = None,
         get_remaining: bool = False,
-        additional_params: Optional[Dict[str, Any]] = None
-    ) -> List[Dict[str, dict]]:
+        additional_params: dict[str, Any] | None = None
+    ) -> list[dict[str, dict]]:
         """Search for studies.
 
         Parameters
         ----------
-        fuzzymatching: Union[bool, None], optional
+        fuzzymatching: bool | None, optional
             Whether fuzzy semantic matching should be performed
-        limit: Union[int, None], optional
+        limit: int | None, optional
             Maximum number of results that should be returned
-        offset: Union[int, None], optional
+        offset: int | None, optional
             Number of results that should be skipped
-        fields: Union[Sequence[str], None], optional
+        fields: Sequence[str] | None, optional
             Names of fields (attributes) that should be included in results
-        search_filters: Union[dict, None], optional
+        search_filters: dict | None, optional
             Search filter criteria as key-value pairs, where *key* is a keyword
             or a tag of the attribute and *value* is the expected value that
             should match
         get_remaining: bool, optional
             Whether remaining results should be included (this may repeatedly
             query the server for remaining results)
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters to include in the request.
 
         Returns
         -------
-        List[Dict[str, dict]]
+        list[dict[str, dict]]
             Study representations
             (see `Study Result Attributes <http://dicom.nema.org/medical/dicom/current/output/chtml/part18/sect_6.7.html#table_6.7.1-2>`_)
 
@@ -1812,7 +1799,7 @@ class DICOMwebClient:
         )
 
     @classmethod
-    def _parse_media_type(cls, media_type: str) -> Tuple[str, str]:
+    def _parse_media_type(cls, media_type: str) -> tuple[str, str]:
         """Parse media type and extract its type and subtype.
 
         Parameters
@@ -1822,7 +1809,7 @@ class DICOMwebClient:
 
         Returns
         -------
-        Tuple[str, str]
+        tuple[str, str]
             Type and subtype of media type (``("image", "jpeg")``)
 
         Raises
@@ -1838,8 +1825,8 @@ class DICOMwebClient:
     @classmethod
     def _get_common_media_types(
         cls,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None
-    ) -> List[str]:
+        media_types: tuple[str | tuple[str, str], ...] | None = None
+    ) -> list[str]:
         """Get media types of one resource category.
 
         Also asserts that only one type of a given category of DICOM resources
@@ -1855,13 +1842,13 @@ class DICOMwebClient:
 
         Parameters
         ----------
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes
 
         Returns
         -------
-        List[str]
+        list[str]
             Media types of one resource category
 
         Raises
@@ -1903,10 +1890,10 @@ class DICOMwebClient:
     def _get_bulkdata(
         self,
         url: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        byte_range: Optional[Tuple[int, int]] = None,
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        byte_range: tuple[int, int] | None = None,
         stream: bool = False,
-        additional_params: Optional[Dict[str, Any]] = None
+        additional_params: dict[str, Any] | None = None
     ) -> Iterator[bytes]:
         """Get bulk data items at a given location.
 
@@ -1914,15 +1901,15 @@ class DICOMwebClient:
         ----------
         url: str
             Location of the bulk data
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes
-        byte_range: Union[Tuple[int, int], None], optional
+        byte_range: tuple[int, int] | None, optional
             Start and end of byte range
         stream: bool, optional
             Whether data should be streamed (i.e., requested using chunked
             transfer encoding)
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
 
         Returns
@@ -1982,22 +1969,22 @@ class DICOMwebClient:
     def retrieve_bulkdata(
         self,
         url: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        byte_range: Optional[Tuple[int, int]] = None,
-        additional_params: Optional[Dict[str, Any]] = None,
-    ) -> List[bytes]:
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        byte_range: tuple[int, int] | None = None,
+        additional_params: dict[str, Any] | None = None,
+    ) -> list[bytes]:
         """Retrieve bulk data at a given location.
 
         Parameters
         ----------
         url: str
             Location of the bulk data
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes
-        byte_range: Union[Tuple[int, int], None], optional
+        byte_range: tuple[int, int] | None, optional
             Start and end of byte range
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
 
         Returns
@@ -2019,9 +2006,9 @@ class DICOMwebClient:
     def iter_bulkdata(
         self,
         url: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        byte_range: Optional[Tuple[int, int]] = None,
-        additional_params: Optional[Dict[str, Any]] = None,
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        byte_range: tuple[int, int] | None = None,
+        additional_params: dict[str, Any] | None = None,
     ) -> Iterator[bytes]:
         """Iterate over bulk data items at a given location.
 
@@ -2029,12 +2016,12 @@ class DICOMwebClient:
         ----------
         url: str
             Location of the bulk data
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes
-        byte_range: Union[Tuple[int, int], None], optional
+        byte_range: tuple[int, int] | None, optional
             Start and end of byte range
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
 
         Returns
@@ -2058,9 +2045,9 @@ class DICOMwebClient:
     def _get_study(
         self,
         study_instance_uid: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
         stream: bool = False,
-        additional_params: Optional[Dict[str, Any]] = None
+        additional_params: dict[str, Any] | None = None
     ) -> Iterator[pydicom.dataset.Dataset]:
         """Get all instances of a study.
 
@@ -2068,13 +2055,13 @@ class DICOMwebClient:
         ----------
         study_instance_uid: str
             Study Instance UID
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxescceptable transfer syntax UIDs
         stream: bool, optional
             Whether data should be streamed (i.e., requested using chunked
             transfer encoding)
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
 
         Returns
@@ -2116,24 +2103,24 @@ class DICOMwebClient:
     def retrieve_study(
         self,
         study_instance_uid: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        additional_params: Optional[Dict[str, Any]] = None
-    ) -> List[pydicom.dataset.Dataset]:
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        additional_params: dict[str, Any] | None = None
+    ) -> list[pydicom.dataset.Dataset]:
         """Retrieve all instances of a study.
 
         Parameters
         ----------
         study_instance_uid: str
             Study Instance UID
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             acceptable transfer syntaxes
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
 
         Returns
         -------
-        List[pydicom.dataset.Dataset]
+        list[pydicom.dataset.Dataset]
             Instances
 
         Note
@@ -2159,8 +2146,8 @@ class DICOMwebClient:
     def iter_study(
         self,
         study_instance_uid: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        additional_params: Optional[Dict[str, Any]] = None
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        additional_params: dict[str, Any] | None = None
     ) -> Iterator[pydicom.dataset.Dataset]:
         """Iterate over all instances of a study.
 
@@ -2168,10 +2155,10 @@ class DICOMwebClient:
         ----------
         study_instance_uid: str
             Study Instance UID
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             acceptable transfer syntaxes
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
 
         Returns
@@ -2204,20 +2191,20 @@ class DICOMwebClient:
     def retrieve_study_metadata(
         self,
         study_instance_uid: str,
-        additional_params: Optional[Dict[str, Any]] = None
-    ) -> List[Dict[str, dict]]:
+        additional_params: dict[str, Any] | None = None
+    ) -> list[dict[str, dict]]:
         """Retrieve metadata of all instances of a study.
 
         Parameters
         ----------
         study_instance_uid: str
             Study Instance UID
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
 
         Returns
         -------
-        List[Dict[str, dict]]
+        list[dict[str, dict]]
             Metadata of instances in DICOM JSON format
 
         """
@@ -2233,7 +2220,7 @@ class DICOMwebClient:
     def delete_study(
         self,
         study_instance_uid: str,
-        additional_params: Optional[Dict[str, Any]] = None
+        additional_params: dict[str, Any] | None = None
     ) -> None:
         """Delete all instances of a study.
 
@@ -2241,7 +2228,7 @@ class DICOMwebClient:
         ----------
         study_instance_uid: str
             Study Instance UID
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP DELETE query parameters
 
         Note
@@ -2269,42 +2256,42 @@ class DICOMwebClient:
 
     def search_for_series(
         self,
-        study_instance_uid: Optional[str] = None,
-        fuzzymatching: Optional[bool] = None,
-        limit: Optional[int] = None,
-        offset: Optional[int] = None,
-        fields: Optional[Sequence[str]] = None,
-        search_filters: Optional[Dict[str, Any]] = None,
+        study_instance_uid: str | None = None,
+        fuzzymatching: bool | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+        fields: Sequence[str] | None = None,
+        search_filters: dict[str, Any] | None = None,
         get_remaining: bool = False,
-        additional_params: Optional[Dict[str, Any]] = None
-    ) -> List[Dict[str, dict]]:
+        additional_params: dict[str, Any] | None = None
+    ) -> list[dict[str, dict]]:
         """Search for series.
 
         Parameters
         ----------
-        study_instance_uid: Union[str, None], optional
+        study_instance_uid: str | None, optional
             Study Instance UID
-        fuzzymatching: Union[bool, None], optional
+        fuzzymatching: bool | None, optional
             Whether fuzzy semantic matching should be performed
-        limit: Union[int, None], optional
+        limit: int | None, optional
             Maximum number of results that should be returned
-        offset: Union[int, None], optional
+        offset: int | None, optional
             Number of results that should be skipped
-        fields: Union[Union[list, tuple, set], None], optional
+        fields: list | tuple | set | None, optional
             Names of fields (attributes) that should be included in results
-        search_filters: Union[Dict[str, Union[str, int, float]], None], optional
+        search_filters: dict[str, str | int | float] | None, optional
             Search filter criteria as key-value pairs, where *key* is a keyword
             or a tag of the attribute and *value* is the expected value that
             should match
         get_remaining: bool, optional
             Whether remaining results should be included (this may repeatedly
             query the server for remaining results)
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters to include in the request.
 
         Returns
         -------
-        List[Dict[str, dict]]
+        list[dict[str, dict]]
             Series representations
             (see `Series Result Attributes <http://dicom.nema.org/medical/dicom/current/output/chtml/part18/sect_6.7.html#table_6.7.1-2a>`_)
 
@@ -2343,9 +2330,9 @@ class DICOMwebClient:
         self,
         study_instance_uid: str,
         series_instance_uid: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
         stream: bool = False,
-        additional_params: Optional[Dict[str, Any]] = None
+        additional_params: dict[str, Any] | None = None
     ) -> Iterator[pydicom.dataset.Dataset]:
         """Get instances of a series.
 
@@ -2355,13 +2342,13 @@ class DICOMwebClient:
             Study Instance UID
         series_instance_uid: str
             Series Instance UID
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes
         stream: bool, optional
             Whether data should be streamed (i.e., requested using chunked
             transfer encoding)
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
 
         Returns
@@ -2418,9 +2405,9 @@ class DICOMwebClient:
         self,
         study_instance_uid: str,
         series_instance_uid: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        additional_params: Optional[Dict[str, Any]] = None
-    ) -> List[pydicom.dataset.Dataset]:
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        additional_params: dict[str, Any] | None = None
+    ) -> list[pydicom.dataset.Dataset]:
         """Retrieve all instances of a series.
 
         Parameters
@@ -2429,15 +2416,15 @@ class DICOMwebClient:
             Study Instance UID
         series_instance_uid: str
             Series Instance UID
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             acceptable transfer syntaxes
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
 
         Returns
         -------
-        List[pydicom.dataset.Dataset]
+        list[pydicom.dataset.Dataset]
             Instances
 
         Note
@@ -2465,8 +2452,8 @@ class DICOMwebClient:
         self,
         study_instance_uid: str,
         series_instance_uid: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        additional_params: Optional[Dict[str, Any]] = None
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        additional_params: dict[str, Any] | None = None
     ) -> Iterator[pydicom.dataset.Dataset]:
         """Iterate over all instances of a series.
 
@@ -2476,10 +2463,10 @@ class DICOMwebClient:
             Study Instance UID
         series_instance_uid: str
             Series Instance UID
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             acceptable transfer syntaxes
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
 
         Returns
@@ -2514,8 +2501,8 @@ class DICOMwebClient:
         self,
         study_instance_uid: str,
         series_instance_uid: str,
-        additional_params: Optional[Dict[str, Any]] = None
-    ) -> List[Dict[str, dict]]:
+        additional_params: dict[str, Any] | None = None
+    ) -> list[dict[str, dict]]:
         """Retrieve metadata for all instances of a series.
 
         Parameters
@@ -2524,12 +2511,12 @@ class DICOMwebClient:
             Study Instance UID
         series_instance_uid: str
             Series Instance UID
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
 
         Returns
         -------
-        Dict[str, dict]
+        dict[str, dict]
             Metadata of instances in DICOM JSON format
 
         """
@@ -2560,8 +2547,8 @@ class DICOMwebClient:
     def retrieve_series_rendered(
         self, study_instance_uid,
         series_instance_uid,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        params: Optional[Dict[str, Any]] = None
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        params: dict[str, Any] | None = None
     ) -> bytes:
         """Retrieve rendered representation of a series.
 
@@ -2571,12 +2558,12 @@ class DICOMwebClient:
             Study Instance UID
         series_instance_uid: str
             Series Instance UID
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types (choices: ``"image/jpeg"``, ``"image/jp2"``,
             ``"image/gif"``, ``"image/png"``, ``"video/gif"``, ``"video/mp4"``,
             ``"video/h265"``, ``"text/html"``, ``"text/plain"``,
             ``"text/xml"``, ``"text/rtf"``, ``"application/pdf"``)
-        params: Union[Dict[str, Any], None], optional
+        params: dict[str, Any] | None, optional
             Additional parameters relevant for given `media_type`,
             e.g., ``{"quality": 95}`` for ``"image/jpeg"``
 
@@ -2635,7 +2622,7 @@ class DICOMwebClient:
         self,
         study_instance_uid: str,
         series_instance_uid: str,
-        additional_params: Optional[Dict[str, Any]] = None
+        additional_params: dict[str, Any] | None = None
     ) -> None:
         """Delete all instances of a series.
 
@@ -2645,7 +2632,7 @@ class DICOMwebClient:
             Study Instance UID
         series_instance_uid: str
             Series Instance UID
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP DELETE query parameters
 
         Note
@@ -2685,45 +2672,45 @@ class DICOMwebClient:
 
     def search_for_instances(
         self,
-        study_instance_uid: Optional[str] = None,
-        series_instance_uid: Optional[str] = None,
-        fuzzymatching: Optional[bool] = None,
-        limit: Optional[int] = None,
-        offset: Optional[int] = None,
-        fields: Optional[Sequence[str]] = None,
-        search_filters: Optional[Dict[str, Any]] = None,
+        study_instance_uid: str | None = None,
+        series_instance_uid: str | None = None,
+        fuzzymatching: bool | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+        fields: Sequence[str] | None = None,
+        search_filters: dict[str, Any] | None = None,
         get_remaining: bool = False,
-        additional_params: Optional[Dict[str, Any]] = None
-    ) -> List[Dict[str, dict]]:
+        additional_params: dict[str, Any] | None = None
+    ) -> list[dict[str, dict]]:
         """Search for instances.
 
         Parameters
         ----------
-        study_instance_uid: Union[str, None], optional
+        study_instance_uid: str | None, optional
             Study Instance UID
-        series_instance_uid: Union[str, None], optional
+        series_instance_uid: str | None, optional
             Series Instance UID
-        fuzzymatching: Union[bool, None], optional
+        fuzzymatching: bool | None, optional
             Whether fuzzy semantic matching should be performed
-        limit: Union[int, None], optional
+        limit: int | None, optional
             Maximum number of results that should be returned
-        offset: Union[int, None], optional
+        offset: int | None, optional
             Number of results that should be skipped
-        fields: Union[Union[list, tuple, set], None], optional
+        fields: list | tuple | set | None, optional
             Names of fields (attributes) that should be included in results
-        search_filters: Union[Dict[str, Union[str, int, float]], None], optional
+        search_filters: dict[str, str | int | float] | None, optional
             Search filter criteria as key-value pairs, where *key* is a keyword
             or a tag of the attribute and *value* is the expected value that
             should match
         get_remaining: bool, optional
             Whether remaining results should be included (this may repeatedly
             query the server for remaining results)
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters to include in the request.
 
         Returns
         -------
-        List[Dict[str, dict]]
+        list[dict[str, dict]]
             Instance representations
             (see `Instance Result Attributes <http://dicom.nema.org/medical/dicom/current/output/chtml/part18/sect_6.7.html#table_6.7.1-2b>`_)
 
@@ -2769,8 +2756,8 @@ class DICOMwebClient:
         study_instance_uid: str,
         series_instance_uid: str,
         sop_instance_uid: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        additional_params: Optional[Dict[str, Any]] = None
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        additional_params: dict[str, Any] | None = None
     ) -> pydicom.dataset.Dataset:
         """Retrieve an individual instance.
 
@@ -2782,10 +2769,10 @@ class DICOMwebClient:
             Series Instance UID
         sop_instance_uid: str
             SOP Instance UID
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             acceptable transfer syntaxes
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
 
         Returns
@@ -2859,8 +2846,8 @@ class DICOMwebClient:
     def store_instances(
         self,
         datasets: Sequence[pydicom.dataset.Dataset],
-        study_instance_uid: Optional[str] = None,
-        additional_params: Optional[Dict[str, Any]] = None
+        study_instance_uid: str | None = None,
+        additional_params: dict[str, Any] | None = None
     ) -> pydicom.dataset.Dataset:
         """Store instances.
 
@@ -2868,9 +2855,9 @@ class DICOMwebClient:
         ----------
         datasets: Sequence[pydicom.dataset.Dataset]
             Instances that should be stored
-        study_instance_uid: Union[str, None], optional
+        study_instance_uid: str | None, optional
             Study Instance UID
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP POST query parameters
 
         Returns
@@ -2908,7 +2895,7 @@ class DICOMwebClient:
         study_instance_uid: str,
         series_instance_uid: str,
         sop_instance_uid: str,
-        additional_params: Optional[Dict[str, Any]] = None
+        additional_params: dict[str, Any] | None = None
     ) -> None:
         """Delete specified instance.
 
@@ -2920,7 +2907,7 @@ class DICOMwebClient:
             Series Instance UID
         sop_instance_uid: str
             SOP Instance UID
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP DELETE query parameters
 
         Note
@@ -2964,8 +2951,8 @@ class DICOMwebClient:
         study_instance_uid: str,
         series_instance_uid: str,
         sop_instance_uid: str,
-        additional_params: Optional[Dict[str, Any]] = None
-    ) -> Dict[str, dict]:
+        additional_params: dict[str, Any] | None = None
+    ) -> dict[str, dict]:
         """Retrieve metadata of an individual instance.
 
         Parameters
@@ -2976,12 +2963,12 @@ class DICOMwebClient:
             Series Instance UID
         sop_instance_uid: str
             SOP Instance UID
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
 
         Returns
         -------
-        Dict[str, dict]
+        dict[str, dict]
             Metadata of instance in DICOM JSON format
 
         """
@@ -3014,8 +3001,8 @@ class DICOMwebClient:
         study_instance_uid: str,
         series_instance_uid: str,
         sop_instance_uid: str,
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        params: Optional[Dict[str, Any]] = None
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        params: dict[str, Any] | None = None
     ) -> bytes:
         """Retrieve an individual, server-side rendered instance.
 
@@ -3027,12 +3014,12 @@ class DICOMwebClient:
             Series Instance UID
         sop_instance_uid: str
             SOP Instance UID
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types (choices: ``"image/jpeg"``, ``"image/jp2"``,
             ``"image/gif"``, ``"image/png"``, ``"video/gif"``, ``"video/mp4"``,
             ``"video/h265"``, ``"text/html"``, ``"text/plain"``,
             ``"text/xml"``, ``"text/rtf"``, ``"application/pdf"``)
-        params: Union[Dict[str, Any], None], optional
+        params: dict[str, Any] | None, optional
             Additional parameters relevant for given `media_type`,
             e.g., ``{"quality": 95}`` for ``"image/jpeg"``
 
@@ -3096,9 +3083,9 @@ class DICOMwebClient:
         series_instance_uid: str,
         sop_instance_uid: str,
         frame_numbers: Sequence[int],
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
         stream: bool = False,
-        additional_params: Optional[Dict[str, Any]] = None
+        additional_params: dict[str, Any] | None = None
     ) -> Iterator[bytes]:
         """Get frames of an instance.
 
@@ -3112,13 +3099,13 @@ class DICOMwebClient:
             SOP Instance UID
         frame_numbers: Sequence[int]
             One-based positional indices of the frames within the instance
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes
         stream: bool, optional
             Whether data should be streamed (i.e., requested using chunked
             transfer encoding)
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
 
         Returns
@@ -3204,9 +3191,9 @@ class DICOMwebClient:
         series_instance_uid: str,
         sop_instance_uid: str,
         frame_numbers: Sequence[int],
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        additional_params: Optional[Dict[str, Any]] = None
-    ) -> List[bytes]:
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        additional_params: dict[str, Any] | None = None
+    ) -> list[bytes]:
         """Retrieve one or more frames of an image instance.
 
         Parameters
@@ -3219,15 +3206,15 @@ class DICOMwebClient:
             SOP Instance UID
         frame_numbers: Sequence[int]
             One-based positional indices of the frames within the instance
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
 
         Returns
         -------
-        List[bytes]
+        list[bytes]
             Pixel data for each frame
 
         """  # noqa: E501
@@ -3249,8 +3236,8 @@ class DICOMwebClient:
         series_instance_uid: str,
         sop_instance_uid: str,
         frame_numbers: Sequence[int],
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        additional_params: Optional[Dict[str, Any]] = None
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        additional_params: dict[str, Any] | None = None
     ) -> Iterator[bytes]:
         """Iterate over frames of an image instance.
 
@@ -3264,10 +3251,10 @@ class DICOMwebClient:
             SOP Instance UID
         frame_numbers: Sequence[int]
             One-based positional indices of the frames within the instance
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media types and optionally the UIDs of the
             corresponding transfer syntaxes
-        additional_params: Union[Dict[str, Any], None], optional
+        additional_params: dict[str, Any] | None, optional
             Additional HTTP GET query parameters
 
         Returns
@@ -3296,8 +3283,8 @@ class DICOMwebClient:
         series_instance_uid: str,
         sop_instance_uid: str,
         frame_numbers: Sequence[int],
-        media_types: Optional[Tuple[Union[str, Tuple[str, str]], ...]] = None,
-        params: Optional[Dict[str, Any]] = None
+        media_types: tuple[str | tuple[str, str], ...] | None = None,
+        params: dict[str, Any] | None = None
     ) -> bytes:
         """Retrieve one or more server-side rendered frames of an instance.
 
@@ -3311,10 +3298,10 @@ class DICOMwebClient:
             SOP Instance UID
         frame_numbers: Sequence[int]
             One-based positional index of the frame within the instance
-        media_types: Union[Tuple[Union[str, Tuple[str, str]], ...], None], optional
+        media_types: tuple[str | tuple[str, str], ...] | None, optional
             Acceptable media type (choices: ``"image/jpeg"``, ``"image/jp2"``,
             ``"image/gif"``, ``"image/png"``)
-        params: Union[Dict[str, Any], None], optional
+        params: dict[str, Any] | None, optional
             Additional parameters relevant for given `media_type`,
             e.g., ``{"quality": 95}`` for ``"image/jpeg"`` media type
 
@@ -3375,13 +3362,13 @@ class DICOMwebClient:
 
     @staticmethod
     def lookup_keyword(
-        tag: Union[str, int, Tuple[int, int], pydicom.tag.BaseTag]
+        tag: str | int | tuple[int, int] | pydicom.tag.BaseTag
     ) -> str:
         """Look up the keyword of a DICOM attribute.
 
         Parameters
         ----------
-        tag: Union[str, int, Tuple[str, str], pydicom.tag.BaseTag]
+        tag: str | int | tuple[str, str] | pydicom.tag.BaseTag
             Attribute tag (e.g. ``"00080018"``)
 
         Returns

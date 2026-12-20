@@ -34,17 +34,16 @@ dependencies = [
     "retrying>=1.3.3",
     "Pillow>=8.3",
     "pydicom>=3.0.0",
-    "typing-extensions>=4.0; python_version < '3.8.0'",
 ]
 
 [project.optional-dependencies]
-gcp = ["dataclasses>=0.8; python_version=='3.6'", "google-auth>=1.6"]
+gcp = ["google-auth>=1.6"]
 
 [dependency-groups]
 test = [
     "mypy==1.18.2",
     "flake8==6.1.0",
-    "pytest==9.0.1",
+    "pytest==9.0.3",
     "pytest-cov==7.0.0",
     "pytest-flake8==1.1.3",
     "pytest-localserver==0.5.0",
