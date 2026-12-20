@@ -2,7 +2,8 @@
 import enum
 import re
 from collections import OrderedDict
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any
+from collections.abc import Sequence
 from urllib.parse import quote_plus, urlparse
 
 
@@ -28,12 +29,12 @@ _REGEX_UID = re.compile(r'[0-9]+([.][0-9]+)*')
 _REGEX_PERMISSIVE_UID = re.compile(r'[^/@]+')
 
 
-def build_query_string(params: Optional[Dict[str, Any]] = None) -> str:
+def build_query_string(params: dict[str, Any] | None = None) -> str:
     """Build query string for a request message.
 
     Parameters
     ----------
-    params: Union[Dict[str, Any], None], optional
+    params: dict[str, Any] | None, optional
         Query parameters as mapping of key-value pairs;
         in case a key should be included more than once with different
         values, values need to be provided in form of an iterable (e.g.,
@@ -63,25 +64,25 @@ def build_query_string(params: Optional[Dict[str, Any]] = None) -> str:
 
 
 def parse_query_parameters(
-    fuzzymatching: Optional[bool] = None,
-    limit: Optional[int] = None,
-    offset: Optional[int] = None,
-    fields: Optional[Sequence[str]] = None,
-    search_filters: Optional[Dict[str, Any]] = None
-) -> Dict[str, Any]:
+    fuzzymatching: bool | None = None,
+    limit: int | None = None,
+    offset: int | None = None,
+    fields: Sequence[str] | None = None,
+    search_filters: dict[str, Any] | None = None
+) -> dict[str, Any]:
     """Parse query parameters for inclusion into a query string.
 
     Parameters
     ----------
-    fuzzymatching: Union[bool, None], optional
+    fuzzymatching: bool | None, optional
         Whether fuzzy semantic matching should be performed
-    limit: Union[int, None], optional
+    limit: int | None, optional
         Maximum number of results that should be returned
-    offset: Union[int, None], optional
+    offset: int | None, optional
         Number of results that should be skipped
-    fields: Union[Sequence[str], None], optional
+    fields: Sequence[str] | None, optional
         Names of fields (attributes) that should be included in results
-    search_filters: Union[Dict[str, Any], None], optional
+    search_filters: dict[str, Any] | None, optional
         Search filter criteria as key-value pairs, where *key* is a keyword
         or a tag of the attribute and *value* is the expected value that
         should match
@@ -92,7 +93,7 @@ def parse_query_parameters(
         Sanitized and sorted query parameters
 
     """
-    params: Dict[str, Union[int, str, List[str]]] = {}
+    params: dict[str, int | str | list[str]] = {}
     if limit is not None:
         if not isinstance(limit, int):
             raise TypeError('Argument "limit" must be an integer.')
@@ -162,11 +163,11 @@ class URI:
     def __init__(
         self,
         base_url: str,
-        study_instance_uid: Optional[str] = None,
-        series_instance_uid: Optional[str] = None,
-        sop_instance_uid: Optional[str] = None,
-        frames: Optional[Sequence[int]] = None,
-        suffix: Optional[URISuffix] = None,
+        study_instance_uid: str | None = None,
+        series_instance_uid: str | None = None,
+        sop_instance_uid: str | None = None,
+        frames: Sequence[int] | None = None,
+        suffix: URISuffix | None = None,
         permissive: bool = False
     ):
         """Instantiates an object.
@@ -292,27 +293,27 @@ class URI:
         return self._base_url
 
     @property
-    def study_instance_uid(self) -> Optional[str]:
+    def study_instance_uid(self) -> str | None:
         """Returns the Study UID, if available."""
         return self._study_instance_uid
 
     @property
-    def series_instance_uid(self) -> Optional[str]:
+    def series_instance_uid(self) -> str | None:
         """Returns the Series UID, if available."""
         return self._series_instance_uid
 
     @property
-    def sop_instance_uid(self) -> Optional[str]:
+    def sop_instance_uid(self) -> str | None:
         """Returns the Instance UID, if available."""
         return self._instance_uid
 
     @property
-    def frames(self) -> Optional[Tuple[int, ...]]:
+    def frames(self) -> tuple[int, ...] | None:
         """Returns the sequence of frame numbers, if available."""
         return self._frames
 
     @property
-    def suffix(self) -> Optional[URISuffix]:
+    def suffix(self) -> URISuffix | None:
         """Returns the DICOM resource suffix, if available."""
         return self._suffix
 
@@ -374,13 +375,13 @@ class URI:
 
     def update(
         self,
-        base_url: Optional[str] = None,
-        study_instance_uid: Optional[str] = None,
-        series_instance_uid: Optional[str] = None,
-        sop_instance_uid: Optional[str] = None,
-        frames: Optional[Sequence[int]] = None,
-        suffix: Optional[URISuffix] = None,
-        permissive: Optional[bool] = None
+        base_url: str | None = None,
+        study_instance_uid: str | None = None,
+        series_instance_uid: str | None = None,
+        sop_instance_uid: str | None = None,
+        frames: Sequence[int] | None = None,
+        suffix: URISuffix | None = None,
+        permissive: bool | None = None
     ) -> 'URI':
         """Creates a new `URI` object based on the current one.
 
@@ -409,7 +410,7 @@ class URI:
             current `URI` should be used.
         permissive: bool, optional
             If omitted or ``None``, keep the current URI's permissive setting.
-            Set to ``False`` to require strict UID validation.
+            set to ``False`` to require strict UID validation.
 
         Returns
         -------
@@ -492,7 +493,7 @@ class URI:
     def from_string(
         cls,
         dicomweb_uri: str,
-        uri_type: Optional[URIType] = None,
+        uri_type: URIType | None = None,
         permissive: bool = False
     ) -> 'URI':
         """Parses the string to return the URI.
@@ -509,7 +510,7 @@ class URI:
             it validates that the resource-scope of the `dicomweb_uri` matches
             the expected type.
         permissive: bool
-            Set if permissive handling of UIDs (if any) in ``dicomweb_uri`` is
+            set if permissive handling of UIDs (if any) in ``dicomweb_uri`` is
             required. See the class initializer docstring for details.
 
         Returns
@@ -595,11 +596,11 @@ def _validate_base_url(url: str) -> None:
 
 def _validate_resource_identifiers_and_suffix(
         permissive: bool,
-        study_instance_uid: Optional[str],
-        series_instance_uid: Optional[str],
-        sop_instance_uid: Optional[str],
-        frames: Optional[Sequence[int]],
-        suffix: Optional[URISuffix]) -> None:
+        study_instance_uid: str | None,
+        series_instance_uid: str | None,
+        sop_instance_uid: str | None,
+        frames: Sequence[int] | None,
+        suffix: URISuffix | None) -> None:
     """Validates UID, frames, and suffix params for the `URI` constructor."""
     # Note that the order of comparisons in this method is important.
     if series_instance_uid is not None and study_instance_uid is None:

@@ -1,5 +1,5 @@
 """Session management utilities for Google Cloud Platform (GCP)."""
-from typing import Optional, Any
+from typing import Any
 
 try:
     import google.auth
@@ -13,7 +13,7 @@ import requests
 
 
 def create_session_from_gcp_credentials(
-        google_credentials: Optional[Any] = None
+        google_credentials: Any | None = None
     ) -> requests.Session:
     """Creates an authorized session for Google Cloud Platform.
 
