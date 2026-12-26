@@ -128,22 +128,45 @@ def _enforce_standard_conformance(fn: Callable) -> Callable:
     return wrapper
 
 
+def _get_number_of_bits_per_frame(metadata: Dataset) -> int:
+    """Determine the size of an uncompressed frame.
+
+    Parameters
+    ----------
+    metadata: pydicom.dataset.Dataset
+        Metadata of an image instance
+
+    Returns
+    -------
+    int
+        Number of bits
+
+    """
+    return int(
+        metadata.Rows *
+        metadata.Columns *
+        metadata.SamplesPerPixel *
+        metadata.BitsAllocated
+    )
+
+
 def _read_frame(
     fp: DicomFileLike,
     first_frame_offset: int,
     basic_offset_table: np.ndarray,
     frame_index: int,
-    transfer_syntax_uid: str
+    transfer_syntax_uid: str,
+    number_of_bits_per_frame: int
 ) -> bytes:
     frame_offset = basic_offset_table[frame_index]
     fp.seek(first_frame_offset + frame_offset, 0)
-    try:
-        stop_at = basic_offset_table[frame_index + 1] - frame_offset
-    except IndexError:
-        # For the last frame, there is no next offset available.
-        stop_at = -1
 
     if _are_frames_encapsulated(transfer_syntax_uid):
+        try:
+            stop_at = basic_offset_table[frame_index + 1] - frame_offset
+        except IndexError:
+            # For the last frame, there is no next offset available.
+            stop_at = -1
         n = 0
         # A frame may consist of multiple items (fragments).
         fragments = []
@@ -161,7 +184,11 @@ def _read_frame(
             n += 4 + 4 + length
         return b''.join(fragments)
     else:
-        return fp.read(stop_at)
+        # Single-bit frames are packed without padding between them. Therefore,
+        # the first and the last byte may contain bits of the adjacent frames.
+        first_bit_offset = frame_index * number_of_bits_per_frame % 8
+        n_bytes = math.ceil((first_bit_offset + number_of_bits_per_frame) / 8)
+        return fp.read(n_bytes)
 
 
 def _prepare_array_for_codec(array: np.ndarray, codec_name: str) -> np.ndarray:
@@ -3344,7 +3371,10 @@ class DICOMfileClient:
                 first_frame_offset=first_frame_offset,
                 basic_offset_table=bot,
                 frame_index=frame_index,
-                transfer_syntax_uid=transfer_syntax_uid
+                transfer_syntax_uid=transfer_syntax_uid,
+                number_of_bits_per_frame=_get_number_of_bits_per_frame(
+                    metadata
+                )
             )
 
             # TODO: ICC Profile
@@ -3627,7 +3657,10 @@ class DICOMfileClient:
                     first_frame_offset=first_frame_offset,
                     basic_offset_table=bot,
                     frame_index=frame_index,
-                    transfer_syntax_uid=transfer_syntax_uid
+                    transfer_syntax_uid=transfer_syntax_uid,
+                    number_of_bits_per_frame=_get_number_of_bits_per_frame(
+                        metadata
+                    )
                 )
                 if requires_reencoding:
                     array = _decode_frame(
@@ -3778,7 +3811,10 @@ class DICOMfileClient:
                     first_frame_offset=first_frame_offset,
                     basic_offset_table=bot,
                     frame_index=frame_index,
-                    transfer_syntax_uid=transfer_syntax_uid
+                    transfer_syntax_uid=transfer_syntax_uid,
+                    number_of_bits_per_frame=_get_number_of_bits_per_frame(
+                        metadata
+                    )
                 )
                 if requires_reencoding:
                     array = _decode_frame(
@@ -3911,7 +3947,10 @@ class DICOMfileClient:
                 first_frame_offset=first_frame_offset,
                 basic_offset_table=bot,
                 frame_index=frame_index,
-                transfer_syntax_uid=transfer_syntax_uid
+                transfer_syntax_uid=transfer_syntax_uid,
+                number_of_bits_per_frame=_get_number_of_bits_per_frame(
+                    metadata
+                )
             )
 
             # TODO: ICC Profile
