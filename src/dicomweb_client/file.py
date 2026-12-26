@@ -120,10 +120,15 @@ def _enforce_standard_conformance(fn: Callable) -> Callable:
         )
         pydicom_config.settings.reading_validation_mode = pydicom_config.RAISE
         pydicom_config.settings.writing_validation_mode = pydicom_config.RAISE
-        result = fn(*args, **kwargs)
-        pydicom_config.settings.reading_validation_mode = default_reading_mode
-        pydicom_config.settings.writing_validation_mode = default_writing_mode
-        return result
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            pydicom_config.settings.reading_validation_mode = (
+                default_reading_mode
+            )
+            pydicom_config.settings.writing_validation_mode = (
+                default_writing_mode
+            )
 
     return wrapper
 
@@ -917,7 +922,12 @@ class _DatabaseManager:
                         first_frame_offset,
                         bot,
                     )
-                except (AttributeError, ValueError) as error:
+                except (
+                    AttributeError,
+                    OSError,
+                    TypeError,
+                    ValueError,
+                ) as error:
                     logger.warning(
                         f'failed to parse file "{file_path}": {error}'
                     )
