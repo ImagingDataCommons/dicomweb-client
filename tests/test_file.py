@@ -1,11 +1,17 @@
+from io import BytesIO
+
 import numpy as np
 import pytest
+from PIL import Image
 from pydicom.dataset import Dataset, FileMetaDataset
+from pydicom.pixels import pack_bits
 from pydicom.uid import (
     ExplicitVRLittleEndian,
     generate_uid,
     VLWholeSlideMicroscopyImageStorage,
 )
+
+from dicomweb_client.file import DICOMfileClient
 
 
 STUDY_ATTRIBUTES = {
@@ -380,6 +386,69 @@ def test_retrieve_instance_frames(file_client):
     for test_frame in frames:
         assert isinstance(test_frame, bytes)
         assert len(test_frame) > 0
+
+
+@pytest.mark.parametrize('number_of_frames', [1, 3])
+def test_retrieve_instance_frames_native(tmp_path, number_of_frames):
+    # An odd number of bytes gets padded, and the data set may contain further
+    # elements after the Pixel Data element.
+    array = np.arange(number_of_frames * 9, dtype=np.uint8)
+    frames = array.reshape(number_of_frames, 3, 3)
+    dataset = _create_instance(
+        Rows=3,
+        Columns=3,
+        SamplesPerPixel=1,
+        NumberOfFrames=number_of_frames,
+        PixelData=frames.tobytes() + b'\x00',
+        DataSetTrailingPadding=b'\x00' * 10
+    )
+    file_client = DICOMfileClient(f'file://{tmp_path}', in_memory=True)
+    file_client.store_instances([dataset])
+
+    retrieved_frames = file_client.retrieve_instance_frames(
+        dataset.StudyInstanceUID,
+        dataset.SeriesInstanceUID,
+        dataset.SOPInstanceUID,
+        frame_numbers=list(range(1, number_of_frames + 1)),
+        media_types=('application/octet-stream', )
+    )
+
+    assert retrieved_frames == [frame.tobytes() for frame in frames]
+
+
+@pytest.mark.parametrize('frame_number', [1, 2, 3])
+def test_retrieve_instance_frames_rendered_single_bit(tmp_path, frame_number):
+    # The size of a frame is not a multiple of 8 bits
+    rng = np.random.default_rng(0)
+    frames = rng.integers(0, 2, size=(3, 5, 5), dtype=np.uint8)
+    dataset = _create_instance(
+        Rows=5,
+        Columns=5,
+        SamplesPerPixel=1,
+        BitsAllocated=1,
+        BitsStored=1,
+        HighBit=0,
+        PhotometricInterpretation='MONOCHROME2',
+        PixelRepresentation=0,
+        NumberOfFrames=3,
+        PixelData=pack_bits(frames)
+    )
+    file_client = DICOMfileClient(f'file://{tmp_path}', in_memory=True)
+    file_client.store_instances([dataset])
+
+    rendered_frame = file_client.retrieve_instance_frames_rendered(
+        dataset.StudyInstanceUID,
+        dataset.SeriesInstanceUID,
+        dataset.SOPInstanceUID,
+        frame_numbers=[frame_number],
+        media_types=('image/png', )
+    )
+
+    with Image.open(BytesIO(rendered_frame)) as image:
+        np.testing.assert_array_equal(
+            np.asarray(image),
+            frames[frame_number - 1]
+        )
 
 
 def test_retrieve_instance_frames_rendered(file_client):
