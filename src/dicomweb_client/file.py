@@ -851,7 +851,7 @@ class _DatabaseManager:
                 continue
 
             rel_file_path = file_path.relative_to(self.base_dir)
-            found_file_paths.add(file_path)
+            found_file_paths.add(rel_file_path)
             if rel_file_path in indexed_file_paths:
                 logger.debug(f'skip indexed file {file_path}')
                 continue
@@ -913,7 +913,7 @@ class _DatabaseManager:
                     instances[sop_instance_uid] = (
                         *instance_metadata,
                         str(ds.file_meta.TransferSyntaxUID),
-                        str(rel_file_path),
+                        rel_file_path.as_posix(),
                         first_frame_offset,
                         bot,
                     )
@@ -1112,7 +1112,7 @@ class _DatabaseManager:
                     'WHERE _file_path IN ({sequence})'.format(
                         sequence=','.join(['?'] * len(batch))
                     ),
-                    [str(p) for p in batch]
+                    [p.as_posix() for p in batch]
                 )
                 results += cursor.fetchall()
             cursor.close()
@@ -1139,9 +1139,9 @@ class _DatabaseManager:
             studies_to_check = set()
             series_to_check = set()
             for study_instance_uid, series_instance_uid, sop_instance_uid in uids:  # noqa
-                cursor.executemany(
+                cursor.execute(
                     'DELETE FROM instances WHERE SOPInstanceUID=?',
-                    sop_instance_uid
+                    (sop_instance_uid, )
                 )
                 studies_to_check.add(study_instance_uid)
                 series_to_check.add((study_instance_uid, series_instance_uid))
@@ -1151,9 +1151,9 @@ class _DatabaseManager:
                     series_instance_uid
                 )
                 if n_in_series == 0:
-                    cursor.executemany(
+                    cursor.execute(
                         'DELETE FROM series WHERE SeriesInstanceUID=?',
-                        series_instance_uid
+                        (series_instance_uid, )
                     )
 
             for study_instance_uid in studies_to_check:
@@ -1161,9 +1161,9 @@ class _DatabaseManager:
                     study_instance_uid
                 )
                 if n_in_study == 0:
-                    cursor.executemany(
+                    cursor.execute(
                         'DELETE FROM studies WHERE StudyInstanceUID=?',
-                        study_instance_uid
+                        (study_instance_uid, )
                     )
 
             cursor.close()
@@ -1178,9 +1178,10 @@ class _DatabaseManager:
         return attributes
 
     def _get_indexed_file_paths(self) -> list[Path]:
+        """Get the paths of indexed files relative to the base directory."""
         self._cursor.execute('SELECT _file_path FROM instances')
         results = self._cursor.fetchall()
-        return [self.base_dir.joinpath(r['_file_path']) for r in results]
+        return [Path(r['_file_path']) for r in results]
 
     def _build_query(
         self,
