@@ -7,6 +7,9 @@ from pydicom.uid import (
     VLWholeSlideMicroscopyImageStorage,
 )
 
+from dicomweb_client import file
+from dicomweb_client.file import DICOMfileClient
+
 
 STUDY_ATTRIBUTES = {
     'StudyInstanceUID',
@@ -437,3 +440,76 @@ def test_store_instances_readonly(file_client_ro):
 
     with pytest.raises(IOError):
         file_client_ro.store_instances([dataset])
+
+
+def _get_instance_uids(file_client):
+    return {
+        item['00080018']['Value'][0]
+        for item in file_client.search_for_instances()
+    }
+
+
+def test_delete_instance(file_client):
+    study_instance_uid, series_instance_uid = generate_uid(), generate_uid()
+    datasets = [
+        _create_instance(
+            StudyInstanceUID=study_instance_uid,
+            SeriesInstanceUID=series_instance_uid
+        )
+        for _ in range(2)
+    ]
+    initial_uids = _get_instance_uids(file_client)
+    file_client.store_instances(datasets)
+
+    file_client.delete_instance(
+        study_instance_uid,
+        series_instance_uid,
+        datasets[0].SOPInstanceUID
+    )
+    assert _get_instance_uids(file_client) == {
+        *initial_uids,
+        datasets[1].SOPInstanceUID
+    }
+    search_filters = {'StudyInstanceUID': study_instance_uid}
+    studies = file_client.search_for_studies(search_filters=search_filters)
+    assert len(studies) == 1
+
+    # The study and the series are gone together with their last instance
+    file_client.delete_study(study_instance_uid)
+    assert _get_instance_uids(file_client) == initial_uids
+    assert not file_client.search_for_studies(search_filters=search_filters)
+    assert not file_client.search_for_series(study_instance_uid)
+
+
+def test_update_db(tmp_path, monkeypatch):
+    base_dir = tmp_path / 'data'
+    url = f'file://{base_dir}'
+    datasets = [_create_instance() for _ in range(3)]
+    for i, dataset in enumerate(datasets):
+        path = base_dir / 'images' / f'{i}.dcm'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        dataset.save_as(path, enforce_file_format=True)
+    uids = [dataset.SOPInstanceUID for dataset in datasets]
+
+    options = {'update_db': True, 'db_dir': tmp_path}
+    file_client = DICOMfileClient(url, **options)
+    assert _get_instance_uids(file_client) == set(uids)
+
+    # Only new files get read, and files that no longer exist get removed
+    base_dir.joinpath('images', '0.dcm').unlink()
+    new_dataset = _create_instance()
+    new_dataset.save_as(base_dir / 'new.dcm', enforce_file_format=True)
+    read_files = []
+
+    def read_file(fp, **kwargs):
+        read_files.append(fp.name)
+        return dcmread(fp, **kwargs)
+
+    dcmread = file.dcmread
+    monkeypatch.setattr(file, 'dcmread', read_file)
+    file_client = DICOMfileClient(url, **options)
+    assert read_files == [str(base_dir / 'new.dcm')]
+    assert _get_instance_uids(file_client) == {
+        uids[1], uids[2], new_dataset.SOPInstanceUID
+    }
+    assert len(file_client.search_for_studies()) == 3
