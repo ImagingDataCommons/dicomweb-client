@@ -1,10 +1,18 @@
 import numpy as np
 import pytest
+from pydicom import config as pydicom_config
 from pydicom.dataset import Dataset, FileMetaDataset
+from pydicom.encaps import encapsulate
 from pydicom.uid import (
     ExplicitVRLittleEndian,
     generate_uid,
+    RLELossless,
     VLWholeSlideMicroscopyImageStorage,
+)
+
+from dicomweb_client.file import (
+    _enforce_standard_conformance,
+    DICOMfileClient,
 )
 
 
@@ -437,3 +445,45 @@ def test_store_instances_readonly(file_client_ro):
 
     with pytest.raises(IOError):
         file_client_ro.store_instances([dataset])
+
+
+@pytest.mark.parametrize('broken', ['missing_frame', 'empty_rows'])
+def test_update_db_with_broken_file(tmp_path, broken):
+    if broken == 'missing_frame':
+        # Two frames are expected, but there is only one
+        broken_dataset = _create_instance(NumberOfFrames=2)
+        broken_dataset.file_meta.TransferSyntaxUID = RLELossless
+        broken_dataset.PixelData = encapsulate([b'\x00' * 64], has_bot=False)
+    else:
+        broken_dataset = _create_instance(Rows=None)
+    broken_dataset.save_as(tmp_path / 'broken.dcm', enforce_file_format=True)
+    dataset = _create_instance()
+    dataset.save_as(tmp_path / 'valid.dcm', enforce_file_format=True)
+
+    file_client = DICOMfileClient(
+        f'file://{tmp_path}',
+        update_db=True,
+        in_memory=True
+    )
+
+    instances = file_client.search_for_instances()
+    assert len(instances) == 1
+    assert instances[0]['00080018']['Value'] == [dataset.SOPInstanceUID]
+
+
+def test_enforce_standard_conformance_restores_validation_mode(monkeypatch):
+    settings = pydicom_config.settings
+    for name in ('reading_validation_mode', 'writing_validation_mode'):
+        monkeypatch.setattr(settings, name, pydicom_config.WARN)
+
+    @_enforce_standard_conformance
+    def fail():
+        assert settings.reading_validation_mode == pydicom_config.RAISE
+        assert settings.writing_validation_mode == pydicom_config.RAISE
+        raise KeyError('test')
+
+    with pytest.raises(KeyError):
+        fail()
+
+    assert settings.reading_validation_mode == pydicom_config.WARN
+    assert settings.writing_validation_mode == pydicom_config.WARN
