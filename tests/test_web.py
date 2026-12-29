@@ -7,6 +7,7 @@ from typing import Generator
 import pytest
 import pydicom
 from pydicom.errors import InvalidDicomError
+from requests import Response
 from requests.exceptions import HTTPError
 from retrying import RetryError
 
@@ -1423,6 +1424,31 @@ def test_store_instance_error_with_retries_and_additional_params(
     assert request.query_string.decode() == (
         'key1=value1&key1=value2&key2=value3'
     )
+
+
+@pytest.mark.parametrize('chunk_size', [10, 10**6])
+def test_store_instance_resends_data_when_retrying(monkeypatch, chunk_size):
+    dataset = pydicom.Dataset()
+    dataset.PatientID = '1' * 50
+    dataset.file_meta = pydicom.dataset.FileMetaDataset()
+    dataset.file_meta.TransferSyntaxUID = pydicom.uid.ImplicitVRLittleEndian
+    client = DICOMwebClient('http://localhost/dicomweb', chunk_size=chunk_size)
+    client.set_http_retry_params(wait_exponential_multiplier=1)
+    status_codes = [HTTPStatus.SERVICE_UNAVAILABLE, HTTPStatus.OK]
+    bodies = []
+
+    def post(url, data, **kwargs):
+        bodies.append(data if isinstance(data, bytes) else b''.join(data))
+        response = Response()
+        response.status_code = status_codes[len(bodies) - 1]
+        response._content = b''
+        return response
+
+    monkeypatch.setattr(client._session, 'post', post)
+    client.store_instances([dataset])
+    assert len(bodies) == 2
+    assert dataset.PatientID.encode() in bodies[0]
+    assert bodies[1] == bodies[0]
 
 
 def test_store_instance_error_with_no_retries(httpserver, client, cache_dir):

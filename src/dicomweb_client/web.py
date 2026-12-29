@@ -1591,12 +1591,15 @@ class DICOMwebClient:
         def _invoke_post_request(
             url: str,
             data: bytes,
-            headers: dict[str, str] | None = None
+            headers: dict[str, str] | None = None,
+            chunked: bool = False
         ) -> requests.models.Response:
             logger.debug(f'POST: {url} {headers}')
             return self._session.post(
                 url,
-                data=data,
+                # The generator is exhausted after the first attempt, a new one
+                # is needed to send the data again when retrying.
+                data=serve_data_chunks(data) if chunked else data,
                 headers=headers,
                 timeout=self._timeout,
             )
@@ -1607,8 +1610,9 @@ class DICOMwebClient:
             chunked_headers['Transfer-Encoding'] = 'chunked'
             chunked_headers['Cache-Control'] = 'no-cache'
             chunked_headers['Connection'] = 'Keep-Alive'
-            data_chunks = serve_data_chunks(data)
-            response = _invoke_post_request(url, data_chunks, chunked_headers)
+            response = _invoke_post_request(
+                url, data, chunked_headers, chunked=True
+            )
         else:
             # There is a bug in the requests library that sets the Host header
             # again when using chunked transer encoding. Apparently this is
