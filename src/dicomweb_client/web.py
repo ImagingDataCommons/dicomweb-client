@@ -608,8 +608,6 @@ class DICOMwebClient:
 
         if headers is None:
             headers = {}
-        if not stream:
-            headers['Host'] = self.host
         url += build_query_string(params)
         if stream:
             logger.debug('use chunked transfer encoding')
@@ -1610,12 +1608,6 @@ class DICOMwebClient:
             data_chunks = serve_data_chunks(data)
             response = _invoke_post_request(url, data_chunks, chunked_headers)
         else:
-            # There is a bug in the requests library that sets the Host header
-            # again when using chunked transer encoding. Apparently this is
-            # tricky to fix (see https://github.com/psf/requests/issues/4392).
-            # As a temporary workaround we are only setting the header field,
-            # if we don't use chunked transfer encoding.
-            headers['Host'] = self.host
             response = _invoke_post_request(url, data, headers)
         logger.debug(f'request status code: {response.status_code}')
         response.raise_for_status()
