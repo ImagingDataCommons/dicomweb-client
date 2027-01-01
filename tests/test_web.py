@@ -1689,6 +1689,61 @@ def test_load_json_dataset_pn_vm2_empty(httpserver, client, cache_dir):
     assert dataset.ConsultingPhysicianName == ''
 
 
+@pytest.mark.parametrize('tag, vr, keyword, children, expected', [
+    ('0008103E', 'LO', 'SeriesDescription', '<Value number="1"/>', None),
+    ('0008103E', 'LO', 'SeriesDescription', '', None),
+    (
+        '00181020', 'LO', 'SoftwareVersions',
+        '<Value number="1">v1</Value><Value number="2"/>'
+        '<Value number="3">v3</Value>', ['v1', None, 'v3'],
+    ),
+    (
+        '00180086', 'IS', 'EchoNumbers',
+        '<Value number="1">1</Value><Value number="2"/>'
+        '<Value number="3">3</Value>', [1, None, 3],
+    ),
+    (
+        '00082130', 'DS', 'EventElapsedTimes',
+        '<Value number="1">1.25</Value><Value number="2"/>'
+        '<Value number="3">3.5</Value>', [1.25, None, 3.5],
+    ),
+    ('00280010', 'US', 'Rows', '<Value number="1"/>', None),
+    ('00280010', 'US', 'Rows', '<Value number="1">5</Value>', 5),
+    (
+        '00409224', 'FD', 'RealWorldValueIntercept',
+        '<Value number="1"/>', None,
+    ),
+    (
+        '00409224', 'FD', 'RealWorldValueIntercept',
+        '<Value number="1">1.25</Value>', 1.25,
+    ),
+    (
+        '00181020', 'LO', 'SoftwareVersions',
+        '<Value number="1">v1</Value><Value number="2">v2</Value>',
+        ['v1', 'v2'],
+    ),
+])
+def test_load_xml_dataset_values(tag, vr, keyword, children, expected):
+    tree = ET.fromstring(
+        '<NativeDicomModel xmlns="http://dicom.nema.org/PS3.19/models/'
+        'NativeDICOM" xml:space="preserve">'
+        f'<DicomAttribute tag="{tag}" vr="{vr}" keyword="{keyword}">'
+        f'{children}</DicomAttribute></NativeDicomModel>'
+    )
+    dataset = _load_xml_dataset(tree)
+    element = dataset[tag]
+    assert element.VR == vr
+    assert element.value == expected
+    # PS3.18 F.2.5 and F.3.1 preserve empty members as null, not as
+    # dropped entries or an invented numeric value.
+    if expected is None:
+        assert element.VM == 0
+        assert dataset.to_json_dict()[tag] == {'vr': vr}
+    elif isinstance(expected, list):
+        assert element.VM == len(expected)
+        assert dataset.to_json_dict()[tag]['Value'] == expected
+
+
 def test_load_xml_response(httpserver, client, cache_dir):
     cache_filename = str(cache_dir.joinpath('store.xml'))
     with open(cache_filename, 'rb') as f:
