@@ -58,10 +58,18 @@ def _load_xml_dataset(dataset: Element) -> pydicom.dataset.Dataset:
             ]
         else:
             value = list(element)
-            if len(value) == 1:
-                value = value[0].text.strip()
-            elif len(value) > 1:
-                value = [v.text.strip() for v in value]
+            if value:
+                # PS3.18 F.3.1: an empty XML Value maps to a null value.
+                value = [
+                    None if (
+                        v.text is None and
+                        v.tag.rsplit('}', 1)[-1] == 'Value' and
+                        len(v) == 0
+                    ) else v.text.strip()
+                    for v in value
+                ]
+                if len(value) == 1:
+                    value = value[0]
             else:
                 value = None
 
@@ -72,12 +80,18 @@ def _load_xml_dataset(dataset: Element) -> pydicom.dataset.Dataset:
                     vr_enum = VR(vr)
                     if vr_enum in INT_VR:
                         if isinstance(value, list):
-                            value = [int(v) for v in value]
+                            value = [
+                                int(v) if v is not None else None
+                                for v in value
+                            ]
                         else:
                             value = int(value)
                     elif vr_enum in FLOAT_VR:
                         if isinstance(value, list):
-                            value = [float(v) for v in value]
+                            value = [
+                                float(v) if v is not None else None
+                                for v in value
+                            ]
                         else:
                             value = float(value)
                 except ValueError:
